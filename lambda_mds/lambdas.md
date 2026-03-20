@@ -15,7 +15,7 @@ Operaciones básicas de acceso y gestión de identidades. Todas estas funciones 
 ---
 
 ## 👥 2. Gestión de Perfiles (CRUD + Dual Write)
-Endpoints dedicados a gestionar los diferentes actores que interactúan con la ONG. Al actualizar habilidades de voluntarios o situaciones de beneficiarios, se debe actualizar también su vector para que la IA sea precisa.
+Endpoints dedicados a gestionar los diferentes actores que interactúan con la ONG. Todo perfil que contenga descripciones, habilidades o situaciones complejas se guarda en DynamoDB y se vectoriza en OpenSearch.
 
 * **`GET`** | `lambda: get_registered_volunteers`
   * **Descripción:** Recupera la lista de voluntarios activos y sus habilidades.
@@ -26,22 +26,22 @@ Endpoints dedicados a gestionar los diferentes actores que interactúan con la O
 
 * **`GET`** | `lambda: get_registered_donators`
   * **Descripción:** Recupera la lista de donantes (empresas y particulares) y su tipología.
-* **`PUT`** | `lambda: update_donator`
-  * **Descripción:** Actualiza los datos de contacto o preferencias de un donante.
-* **`DELETE`** | `lambda: delete_donator`
-  * **Descripción:** Elimina el perfil de un donante del sistema.
+* **`PUT`** | `lambda: update_donator` *(Dual Write)*
+  * **Descripción:** Actualiza los datos, descripción de la empresa o preferencias de donación. Se vectoriza en OpenSearch para permitir proactividad (ej. avisar a un hotel cuando se necesiten camas).
+* **`DELETE`** | `lambda: delete_donator` *(Dual Write)*
+  * **Descripción:** Elimina el perfil de un donante del sistema y limpia su vector.
 
 * **`GET`** | `lambda: get_registered_beneficiaries`
   * **Descripción:** Recupera el listado de beneficiarios y el estado de su Ficha Social.
 * **`PUT`** | `lambda: update_beneficiary` *(Dual Write)*
-  * **Descripción:** Actualiza la situación (Ficha Social) del beneficiario. Fundamental actualizar el vector en OpenSearch para las recomendaciones de la IA.
+  * **Descripción:** Actualiza la situación (Ficha Social) del beneficiario. Fundamental actualizar el vector en OpenSearch para que la IA le recomiende los recursos correctos.
 * **`DELETE`** | `lambda: delete_beneficiary` *(Dual Write)*
   * **Descripción:** Cierra el expediente del beneficiario y limpia sus datos del motor de búsqueda.
 
 ---
 
 ## 📅 3. Eventos y Campañas (CRUD + Dual Write)
-Las operaciones en este bloque son críticas. Guardan la información completa en DynamoDB y sincronizan el vector matemático (Embedding) en OpenSearch para mantener el motor RAG actualizado.
+Las operaciones en este bloque guardan la información completa en DynamoDB y sincronizan el vector matemático (Embedding) en OpenSearch para mantener el motor RAG actualizado.
 
 * **`POST`** | `lambda: create_volunteer_event` *(Dual Write)*
   * **Descripción:** Registra un nuevo evento. Vectoriza el título y la descripción para indexarlo en OpenSearch.
