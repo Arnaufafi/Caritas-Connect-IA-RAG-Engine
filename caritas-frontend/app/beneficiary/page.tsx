@@ -117,6 +117,7 @@ export default function BeneficiaryPanel() {
         fecha: form.fecha || "Lo antes posible",
         horario: form.horario || "Mañana o Tarde",
         plazas_disponibles: 1,
+        id_creador: user.id_usuario,
         descripcion_detallada: `MISIÓN SOCIAL: Llevar "${selectedItemName}" al beneficiario (${user.email}). \n📍 Dirección: ${form.direccion} \n📝 Notas: ${form.notas}`
     };
 
