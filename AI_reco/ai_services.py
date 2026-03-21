@@ -97,7 +97,10 @@ def predict_volunteer_match(volunteer_id):
     INSTRUCCIÓN CLAVE: Al buscar el encaje, compara exhaustivamente las habilidades del voluntario con el TÍTULO ('titulo' o 'nombre') de los eventos, no solo con la descripción.
     Justifica en SEGUNDA PERSONA por qué {vol_name} encaja en estos eventos.
     Devuelve EXACTAMENTE este JSON:
-    {{"eventos": [{{"id_evento": "ID", "titulo": "TÍTULO", "match_percentage": 95, "justification": "Hola {vol_name}..."}}]}}"""
+    {{"eventos": [{{"id_evento": "ID", "titulo": "TÍTULO", "match_percentage": 95, "justification": "Hola {vol_name}..."}}]}}
+    2. NO uses emojis (nada de 📦, ❤️, etc) ni caracteres especiales en ningún campo."""
+    
+
     
     user_prompt = f"VOLUNTARIO: {vol_data}\nEVENTOS: {events_data}"
     return call_groq_json(system_prompt, user_prompt)
@@ -193,7 +196,8 @@ def obtener_recomendaciones(texto_transcrito, id_usuario):
     2. Selecciona EXACTAMENTE las 3 opciones que mejor encajen (o todas si hay menos de 3).
     3. Extrae toda la información disponible del evento (título, descripción, fecha, horario).
     4. Redacta una 'justification' en SEGUNDA PERSONA, siendo empático, explicando por qué este evento concreto encaja perfectamente con lo que acaba de pedir.
-    
+    5. Devuelve EXACTAMENTE este JSON (sin texto adicional, sin disculpas, sin explicaciones, solo el JSON):
+
     Devuelve EXACTAMENTE este JSON respetando los nombres de las claves:
     {
       "recomendaciones": [

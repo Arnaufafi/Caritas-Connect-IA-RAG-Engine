@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from 'react';
-import { Heart, Mic, MapPin, Plus, Loader2, Search, CalendarDays, X, Check, MicOff, Volume2 } from 'lucide-react';
+import { Heart, Mic, MapPin, Plus, Loader2, Search, CalendarDays, X, Check, MicOff, Volume2, ArrowLeft } from 'lucide-react'; // Añadido ArrowLeft
+import { useRouter } from 'next/navigation'; // Añadido useRouter
 import dynamic from 'next/dynamic';
 import 'leaflet/dist/leaflet.css';
 
@@ -56,6 +57,7 @@ const EventModal = ({ event, onClose, onConfirm }: { event: any, onClose: () => 
 };
 
 export default function VolunteerPanel() {
+  const router = useRouter(); // Inicializamos el router
   const [user, setUser] = useState<any>(null);
   const [volData, setVolData] = useState<any>(null); 
   
@@ -112,7 +114,7 @@ export default function VolunteerPanel() {
       setUser(parsedUser);
       fetchInitialData(parsedUser.id_usuario);
     } else {
-      window.location.href = '/'; 
+      router.push('/'); 
       return;
     }
 
@@ -280,7 +282,6 @@ export default function VolunteerPanel() {
       }
   };
 
-  // --- NUEVA FUNCIÓN PARA ENVIAR EL FORMULARIO DE CREAR EVENTO ---
   const handleCreateEvent = async () => {
       if (!newEvent.titulo || !newEvent.ciudad) {
           alert("Por favor, rellena al menos el título y la ciudad.");
@@ -421,7 +422,7 @@ export default function VolunteerPanel() {
       )}
 
       <nav className="flex items-center justify-between px-8 py-4 bg-white border-b border-gray-200 sticky top-0 z-50 shadow-sm">
-        <div className="flex items-center gap-2 cursor-pointer" onClick={() => window.location.href = '/'}>
+        <div className="flex items-center gap-2 cursor-pointer" onClick={() => router.push('/')}>
           <div className="bg-red-600 p-1.5 rounded-md">
              <Heart className="text-white" size={24} fill="currentColor" />
           </div>
@@ -432,11 +433,19 @@ export default function VolunteerPanel() {
         </div>
       </nav>
 
-      <main className="max-w-6xl mx-auto py-12 px-8">
+      <main className="max-w-6xl mx-auto py-12 px-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         
+        {/* --- BOTÓN VOLVER ATRÁS (NUEVO) --- */}
+        <button 
+            onClick={() => router.push('/')} 
+            className="flex items-center gap-2 text-slate-400 hover:text-red-600 mb-8 font-bold transition-colors group"
+        >
+            <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" /> 
+            Volver al Panel de Control
+        </button>
+
         <div className="flex justify-between items-end mb-8">
             <h1 className="text-4xl font-black text-slate-900 tracking-tight">Panel de Voluntario</h1>
-            {/* AQUÍ SE ABRE EL MODAL AL HACER CLIC */}
             <button onClick={() => setIsCreateModalOpen(true)} className="bg-red-600 text-white px-6 py-3 rounded-full font-bold hover:bg-red-700 transition flex items-center gap-2 shadow-lg shadow-red-200">
                 <Plus size={20} /> Crear Evento
             </button>

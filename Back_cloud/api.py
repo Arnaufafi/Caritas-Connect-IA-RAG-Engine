@@ -79,6 +79,7 @@ class EventCreate(BaseModel):
     ciudad: str
     fecha: str
     horario: str
+    codigo_postal: str
     plazas_disponibles: int
     descripcion_detallada: str
 
@@ -237,6 +238,26 @@ def get_donor_recommendations(donor_id: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail="Error en el motor de IA")
 # (Aquí puedes mantener los de donante y beneficiario igual de simplificados si quieres)
+
+@app.get("/api/recommendations/beneficiary/objects/{beneficiary_id}")
+def get_beneficiary_objects_reco(beneficiary_id: str):
+    """Asigna recursos físicos del almacén al beneficiario vía IA"""
+    try:
+        from AI_reco.ai_services import predict_beneficiary_objects
+        return predict_beneficiary_objects(beneficiary_id)
+    except Exception as e:
+        print(f"❌ Error IA Objetos: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/recommendations/beneficiary/events/{beneficiary_id}")
+def get_beneficiary_events_reco(beneficiary_id: str):
+    """Recomienda talleres o servicios al beneficiario vía IA"""
+    try:
+        from AI_reco.ai_services import predict_beneficiary_events
+        return predict_beneficiary_events(beneficiary_id)
+    except Exception as e:
+        print(f"❌ Error IA Eventos: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 # ---------------------------------------------------------
 # 7. ENDPOINTS DE INTELIGENCIA ARTIFICIAL (Vía ai_services.py)
