@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Heart, Coins, Users, ArrowRight, Save, Undo2, CheckCircle2, Loader2, LogOut, Calendar, Package, Truck, Clock, Filter } from 'lucide-react';
+import { Heart, Coins, Users, ArrowRight, Save, Undo2, CheckCircle2, Loader2, LogOut, Calendar, Package, Truck, Clock, Filter, Trash2, XCircle } from 'lucide-react';
 
 const API_BASE = "http://localhost:8080";
 
@@ -20,7 +20,6 @@ export default function CaritasApp() {
   const [formData, setFormData] = useState<any>({});
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
-  // --- ESTADOS DE ACTIVIDAD ---
   const [activity, setActivity] = useState<any>({ voluntariado: [], donaciones: [], solicitudes: [] });
   const [dateRange, setDateRange] = useState({ start: new Date().toISOString().split('T')[0], end: '2099-12-31' });
 
@@ -42,6 +41,25 @@ export default function CaritasApp() {
     } catch (e) { console.error(e); }
   };
 
+  // --- NUEVA FUNCIÓN: CANCELAR ACTIVIDAD ---
+  const handleCancelActivity = async (itemId: string, tipo: string) => {
+      if (!confirm("¿Seguro que quieres cancelar esta actividad?")) return;
+
+      try {
+          const res = await fetch(`${API_BASE}/api/user/activity/cancel`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ user_id: user.id_usuario, item_id: itemId, tipo })
+          });
+
+          if (res.ok) {
+              alert("Actividad cancelada.");
+              fetchUserActivity(user.id_usuario); // Recargamos la lista
+          }
+      } catch (e) { alert("Error al cancelar"); }
+  };
+
+  // (handleAuth, handleLogout, handleCardClick, saveProfile se mantienen igual...)
   const handleAuth = async () => {
     const endpoint = authMode === 'login' ? '/auth/login' : '/auth/signup';
     const body = authMode === 'login' 
@@ -83,14 +101,14 @@ export default function CaritasApp() {
 
   const saveProfile = async () => {
     let payload: any = { id_usuario: user.id_usuario };
-    let endpoint = `/profiles/${selectedRole}`;
+    let endpoint = `${API_BASE}/profiles/${selectedRole}`;
     
     if (selectedRole === 'volunteer') payload = { ...payload, nombre: formData.nombre, ciudad: formData.ciudad, edad: parseInt(formData.edad), descripcion_habilidades: formData.descripcion_habilidades };
     else if (selectedRole === 'donor') payload = { ...payload, nombre: formData.nombre, ciudad: formData.ciudad, tipo_donante: formData.tipo_donante || "Particular", descripcion: formData.descripcion, preferencias_donacion: formData.preferencias_donacion?.split(',') || [] };
     else if (selectedRole === 'beneficiary') payload = { ...payload, estado_ficha: "Activa", resumen_situacion: formData.resumen_situacion, condiciones_vivienda: formData.condiciones_vivienda };
 
     try {
-      const res = await fetch(`${API_BASE}${endpoint}`, {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -107,14 +125,13 @@ export default function CaritasApp() {
 
   if (isCheckingAuth) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin text-red-600" size={48} /></div>;
 
-  // Filtrado por fecha
   const filterByDate = (list: any[]) => {
       return list.filter(item => item.fecha >= dateRange.start && item.fecha <= dateRange.end);
   };
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
-      <nav className="flex items-center justify-between px-8 py-4 bg-white border-b border-gray-100 sticky top-0 z-50">
+      <nav className="flex items-center justify-between px-8 py-4 bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => setView(user ? 'dashboard' : 'landing')}>
           <Heart className="text-red-600" size={32} fill="currentColor" />
           <span className="text-2xl font-black text-red-700 tracking-tighter">Cáritas</span>
@@ -127,13 +144,14 @@ export default function CaritasApp() {
         )}
       </nav>
 
+      {/* RENDERIZADO LANDING/AUTH... (Se mantiene igual) */}
       {view === 'landing' && (
         <section className="h-[85vh] flex items-center px-8 md:px-20 bg-slate-900 text-white relative overflow-hidden">
             <div className="max-w-3xl z-10">
                 <h1 className="text-8xl font-black mb-6 leading-[0.85] tracking-tighter">Comunidad <br/><span className="text-red-600">Cáritas</span></h1>
                 <p className="text-xl text-slate-400 mb-10 max-w-lg">Gestión inteligente de ayuda social potenciada por IA.</p>
                 <div className="flex gap-4">
-                    <button onClick={() => { setAuthMode('signup'); setView('auth'); }} className="px-10 py-5 bg-red-600 rounded-full font-black text-xl hover:bg-white hover:text-red-600 transition-all shadow-xl shadow-red-900/40">Registrarme</button>
+                    <button onClick={() => { setAuthMode('signup'); setView('auth'); }} className="px-10 py-5 bg-red-600 rounded-full font-black text-xl hover:bg-white hover:text-red-600 transition-all">Registrarme</button>
                     <button onClick={() => { setAuthMode('login'); setView('auth'); }} className="px-10 py-5 bg-white/10 border-2 border-white/20 rounded-full font-black text-xl hover:bg-white hover:text-black transition-all">Entrar</button>
                 </div>
             </div>
@@ -161,12 +179,11 @@ export default function CaritasApp() {
             <p className="text-slate-400 font-medium">Elige tu rol o revisa tu historial debajo.</p>
           </header>
           
-          {/* TARJETAS DE ROLES */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20">
             {[
-              { id: 'volunteer' as const, title: 'VOLUNTARIADO', icon: <Heart size={48}/>, color: 'hover:border-red-500', bg: 'bg-red-50' },
-              { id: 'donor' as const, title: 'DONACIONES', icon: <Coins size={48}/>, color: 'hover:border-amber-500', bg: 'bg-amber-50' },
-              { id: 'beneficiary' as const, title: 'SOLICITAR AYUDA', icon: <Users size={48}/>, color: 'hover:border-blue-500', bg: 'bg-blue-50' }
+              { id: 'volunteer' as const, title: 'VOLUNTARIADO', icon: <Heart size={48}/>, color: 'hover:border-red-500' },
+              { id: 'donor' as const, title: 'DONACIONES', icon: <Coins size={48}/>, color: 'hover:border-amber-500' },
+              { id: 'beneficiary' as const, title: 'SOLICITAR AYUDA', icon: <Users size={48}/>, color: 'hover:border-blue-500' }
             ].map((card) => {
               const hasRole = user?.rol?.includes(ROLE_NAMES[card.id]);
               return (
@@ -178,68 +195,72 @@ export default function CaritasApp() {
             )})}
           </div>
 
-          {/* --- SECCIÓN DE MI HISTORIAL Y AGENDA --- */}
           <div className="bg-white rounded-[3rem] p-10 border border-slate-200 shadow-xl overflow-hidden relative">
             <div className="flex flex-col md:flex-row justify-between items-center mb-10 gap-6">
                 <div className="flex items-center gap-3">
                     <div className="bg-red-600 p-3 rounded-2xl text-white"><Calendar size={24}/></div>
-                    <h3 className="text-3xl font-black tracking-tight">Mi Historial y Próximas Citas</h3>
+                    <h3 className="text-3xl font-black tracking-tight">Mi Historial</h3>
                 </div>
 
-                {/* FILTRO DE FECHAS */}
                 <div className="flex items-center gap-4 bg-slate-50 p-2 rounded-2xl border border-slate-200">
                     <Filter size={18} className="text-slate-400 ml-2" />
                     <div className="flex flex-col">
                         <label className="text-[10px] font-black text-slate-400 uppercase ml-1">Desde</label>
-                        <input type="date" value={dateRange.start} onChange={(e) => setDateRange({...dateRange, start: e.target.value})} className="bg-transparent font-bold text-sm outline-none cursor-pointer" />
+                        <input type="date" value={dateRange.start} onChange={(e) => setDateRange({...dateRange, start: e.target.value})} className="bg-transparent font-bold text-sm outline-none" />
                     </div>
                     <div className="w-px h-8 bg-slate-200"></div>
                     <div className="flex flex-col">
                         <label className="text-[10px] font-black text-slate-400 uppercase ml-1">Hasta</label>
-                        <input type="date" value={dateRange.end} onChange={(e) => setDateRange({...dateRange, end: e.target.value})} className="bg-transparent font-bold text-sm outline-none cursor-pointer" />
+                        <input type="date" value={dateRange.end} onChange={(e) => setDateRange({...dateRange, end: e.target.value})} className="bg-transparent font-bold text-sm outline-none" />
                     </div>
                 </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-                {/* 1. MIS VOLUNTARIADOS */}
+                {/* 1. VOLUNTARIADOS */}
                 <div className="space-y-4">
-                    <h4 className="flex items-center gap-2 text-red-600 font-black uppercase text-sm tracking-widest mb-6">
-                        <Clock size={16}/> Voluntariados ({filterByDate(activity.voluntariado).length})
-                    </h4>
-                    {filterByDate(activity.voluntariado).length === 0 ? <p className="text-slate-400 italic text-sm">Sin eventos en este rango.</p> : 
-                        filterByDate(activity.voluntariado).map(item => (
-                        <div key={item.id} className="p-5 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col gap-1">
-                            <span className="font-bold text-slate-800 leading-tight">{item.titulo}</span>
-                            <span className="text-xs text-slate-400 font-bold uppercase">{item.fecha} • {item.estado}</span>
+                    <h4 className="flex items-center gap-2 text-red-600 font-black uppercase text-sm mb-6"><Clock size={16}/> Voluntariados</h4>
+                    {filterByDate(activity.voluntariado).map(item => (
+                        <div key={item.id} className="p-5 bg-slate-50 border border-slate-100 rounded-2xl flex justify-between items-center group/item">
+                            <div>
+                                <span className="font-bold text-slate-800 block leading-tight">{item.titulo}</span>
+                                <span className="text-[10px] text-slate-400 font-black uppercase">{item.fecha}</span>
+                            </div>
+                            <button onClick={() => handleCancelActivity(item.id, 'voluntariado')} title="Cancelar" className="text-slate-300 hover:text-red-500 transition-colors">
+                                <XCircle size={20}/>
+                            </button>
                         </div>
                     ))}
                 </div>
 
-                {/* 2. MIS DONACIONES */}
+                {/* 2. DONACIONES */}
                 <div className="space-y-4">
-                    <h4 className="flex items-center gap-2 text-amber-600 font-black uppercase text-sm tracking-widest mb-6">
-                        <Truck size={16}/> Donaciones ({filterByDate(activity.donaciones).length})
-                    </h4>
-                    {filterByDate(activity.donaciones).length === 0 ? <p className="text-slate-400 italic text-sm">No has donado objetos aún.</p> : 
-                        filterByDate(activity.donaciones).map(item => (
-                        <div key={item.id} className="p-5 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col gap-1">
-                            <span className="font-bold text-slate-800 leading-tight">{item.titulo}</span>
-                            <span className="text-xs text-slate-400 font-bold uppercase">{item.fecha} • En Tránsito</span>
+                    <h4 className="flex items-center gap-2 text-amber-600 font-black uppercase text-sm mb-6"><Truck size={16}/> Donaciones</h4>
+                    {filterByDate(activity.donaciones).map(item => (
+                        <div key={item.id} className="p-5 bg-slate-50 border border-slate-100 rounded-2xl flex justify-between items-center group/item">
+                            <div>
+                                <span className="font-bold text-slate-800 block leading-tight">{item.titulo}</span>
+                                <span className="text-[10px] text-slate-400 font-black uppercase">{item.fecha}</span>
+                            </div>
+                            <button onClick={() => handleCancelActivity(item.id, 'donacion')} title="Cancelar" className="text-slate-300 hover:text-red-500 transition-colors">
+                                <XCircle size={20}/>
+                            </button>
                         </div>
                     ))}
                 </div>
 
-                {/* 3. MIS SOLICITUDES DE AYUDA */}
+                {/* 3. SOLICITUDES */}
                 <div className="space-y-4">
-                    <h4 className="flex items-center gap-2 text-blue-600 font-black uppercase text-sm tracking-widest mb-6">
-                        <Package size={16}/> Solicitudes ({filterByDate(activity.solicitudes).length})
-                    </h4>
-                    {filterByDate(activity.solicitudes).length === 0 ? <p className="text-slate-400 italic text-sm">No has pedido ayuda.</p> : 
-                        filterByDate(activity.solicitudes).map(item => (
-                        <div key={item.id} className="p-5 bg-slate-50 border border-slate-100 rounded-2xl flex flex-col gap-1">
-                            <span className="font-bold text-slate-800 leading-tight">{item.titulo}</span>
-                            <span className="text-xs text-slate-400 font-bold uppercase">{item.fecha} • Procesando</span>
+                    <h4 className="flex items-center gap-2 text-blue-600 font-black uppercase text-sm mb-6"><Package size={16}/> Solicitudes</h4>
+                    {filterByDate(activity.solicitudes).map(item => (
+                        <div key={item.id} className="p-5 bg-slate-50 border border-slate-100 rounded-2xl flex justify-between items-center group/item">
+                            <div>
+                                <span className="font-bold text-slate-800 block leading-tight">{item.titulo}</span>
+                                <span className="text-[10px] text-slate-400 font-black uppercase">{item.fecha}</span>
+                            </div>
+                            <button onClick={() => handleCancelActivity(item.id, 'solicitud')} title="Cancelar" className="text-slate-300 hover:text-red-500 transition-colors">
+                                <XCircle size={20}/>
+                            </button>
                         </div>
                     ))}
                 </div>
@@ -248,25 +269,43 @@ export default function CaritasApp() {
         </div>
       )}
 
-      {/* RENDERIZADO DEL FORMULARIO DE PERFIL (Igual que antes pero con setView('dashboard') al cancelar) */}
+      {/* FORMULARIOS DE PERFIL... (Se mantiene igual) */}
       {view === 'profile_form' && (
-        <div className="max-w-2xl mx-auto py-16 px-8">
-            <div className="bg-white p-12 rounded-[3rem] shadow-2xl border border-slate-100 relative">
-                <button onClick={() => setView('dashboard')} className="absolute top-10 right-10 flex items-center gap-2 text-slate-300 hover:text-red-600 font-bold transition"><Undo2 size={18}/> Cancelar</button>
-                <h2 className="text-5xl font-black mb-12 tracking-tighter">Ficha <span className="text-red-600">{ROLE_NAMES[selectedRole]}</span></h2>
-                <div className="space-y-6">
-                    {selectedRole === 'volunteer' && (
-                        <><div className="grid grid-cols-2 gap-4">
-                            <input placeholder="Nombre completo" className="p-5 bg-slate-50 rounded-2xl border outline-none" onChange={(e) => setFormData({...formData, nombre: e.target.value})} />
-                            <input type="number" placeholder="Edad" className="p-5 bg-slate-50 rounded-2xl border outline-none" onChange={(e) => setFormData({...formData, edad: e.target.value})} />
-                        </div>
-                        <input placeholder="Ciudad" className="w-full p-5 bg-slate-50 rounded-2xl border outline-none" onChange={(e) => setFormData({...formData, ciudad: e.target.value})} />
-                        <textarea placeholder="Habilidades" className="w-full p-5 bg-slate-50 rounded-2xl border outline-none" rows={4} onChange={(e) => setFormData({...formData, descripcion_habilidades: e.target.value})} /></>
-                    )}
-                    {/* ... (Otros formularios iguales) ... */}
-                    <button onClick={saveProfile} className="w-full py-6 bg-slate-900 text-white rounded-2xl font-black text-xl shadow-xl hover:bg-red-600 transition-all">ACTIVAR PERFIL</button>
+        <div className="max-w-2xl mx-auto py-16 px-8 animate-in slide-in-from-bottom-8 duration-500">
+          <div className="bg-white p-12 rounded-[3rem] shadow-2xl border border-slate-100 relative">
+            <button onClick={() => setView('dashboard')} className="absolute top-10 right-10 flex items-center gap-2 text-slate-300 hover:text-red-600 font-bold transition px-4 py-2 bg-slate-50 hover:bg-red-50 rounded-full text-sm">
+                <Undo2 size={18}/> Cancelar
+            </button>
+            <h2 className="text-5xl font-black mb-12 tracking-tighter">Ficha <span className="text-red-600">{ROLE_NAMES[selectedRole]}</span></h2>
+            <div className="space-y-6">
+              {selectedRole === 'volunteer' && (
+                <><div className="grid grid-cols-2 gap-4">
+                    <input placeholder="Nombre completo" className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, nombre: e.target.value})} />
+                    <input type="number" placeholder="Edad" className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, edad: e.target.value})} />
                 </div>
+                <input placeholder="Ciudad" className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, ciudad: e.target.value})} />
+                <textarea placeholder="Habilidades" rows={4} className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, descripcion_habilidades: e.target.value})} /></>
+              )}
+              {selectedRole === 'donor' && (
+                <><input placeholder="Nombre o Razón Social" className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, nombre: e.target.value})} />
+                <div className="grid grid-cols-2 gap-4">
+                    <select className="p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100" onChange={(e) => setFormData({...formData, tipo_donante: e.target.value})}>
+                        <option value="Particular">Soy Particular</option>
+                        <option value="Empresa">Soy Empresa</option>
+                    </select>
+                    <input placeholder="Ciudad" className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, ciudad: e.target.value})} />
+                </div>
+                <textarea placeholder="Háblanos de ti..." rows={3} className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, descripcion: e.target.value})} />
+                <input placeholder="Preferencias (Ropa, Comida...)" className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, preferencias_donacion: e.target.value})} /></>
+              )}
+              {selectedRole === 'beneficiary' && (
+                <><div className="p-5 bg-blue-50 text-blue-700 rounded-2xl text-sm font-bold border border-blue-100 mb-4 italic">💡 Tu privacidad es lo más importante.</div>
+                <textarea placeholder="Situación actual..." rows={4} className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, resumen_situacion: e.target.value})} />
+                <textarea placeholder="Vivienda..." rows={3} className="w-full p-5 bg-slate-50 rounded-2xl outline-none border border-slate-100 focus:ring-4 focus:ring-red-50" onChange={(e) => setFormData({...formData, condiciones_vivienda: e.target.value})} /></>
+              )}
+              <button onClick={saveProfile} className="w-full py-6 bg-slate-900 text-white rounded-[1.5rem] font-black text-xl hover:bg-red-600 transition-all shadow-xl">ACTIVAR PERFIL</button>
             </div>
+          </div>
         </div>
       )}
     </div>

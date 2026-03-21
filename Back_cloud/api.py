@@ -506,3 +506,22 @@ def get_user_activity(user_id: str):
     except Exception as e:
         print(f"Error actividad: {e}")
         return {"voluntariado": [], "donaciones": [], "solicitudes": []}
+
+@app.post("/api/user/activity/cancel")
+async def cancel_activity(payload: dict = Body(...)):
+    """Cancela una inscripción o elimina un evento creado"""
+    try:
+        user_id = payload.get('user_id')
+        item_id = payload.get('item_id')
+        tipo = payload.get('tipo') # 'voluntariado', 'donacion' o 'solicitud'
+
+        if tipo == 'voluntariado':
+            # Borramos la inscripción
+            dynamodb.Table('Inscripciones_Voluntariado').delete_item(Key={'id_inscripcion': item_id})
+        else:
+            # Borramos el evento de recogida/entrega
+            dynamodb.Table('Eventos').delete_item(Key={'id_evento': item_id})
+            
+        return {"status": "success", "message": "Cancelado correctamente"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
