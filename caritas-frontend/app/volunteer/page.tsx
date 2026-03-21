@@ -44,6 +44,9 @@ const EventModal = ({ event, onClose, onConfirm }: { event: any, onClose: () => 
                 <MapPin size={18} className="text-red-500"/> 
                 <span className="font-medium">{event.horario || "Horario a convenir"} - {event.ciudad || "Ubicación central"}</span>
             </div>
+            <div className="text-xs font-bold bg-blue-100 text-blue-700 px-3 py-2 rounded-full inline-flex w-fit">
+                Plazas: {(Number(event?.plazas_disponibles ?? 0) || 0)}/{(Number(event?.plazas_totales ?? event?.plazas_disponibles ?? 10) || 10)}
+            </div>
             <p className="text-slate-500 leading-relaxed">
                 {event.justification || event.descripcion_detallada || "Ayúdanos en esta actividad. Tu perfil encaja perfectamente con lo que necesitamos."}
             </p>
@@ -66,6 +69,7 @@ export default function VolunteerPanel() {
   const [localEvents, setLocalEvents] = useState<any[]>([]);
   const [sedes, setSedes] = useState<any[]>([]);
   const [mapEvents, setMapEvents] = useState<any[]>([]);
+  const [allEvents, setAllEvents] = useState<any[]>([]);
   const [orangeIcon, setOrangeIcon] = useState<any>(null);
   
   const [isLoading, setIsLoading] = useState(true);
@@ -182,6 +186,14 @@ export default function VolunteerPanel() {
       if (mapEventsRes.ok) {
           const mapData = await mapEventsRes.json();
           if (mapData.eventos_mapa) setMapEvents(mapData.eventos_mapa);
+      }
+
+      // Fetch de todos los eventos disponibles
+      const allEventsRes = await fetch(`${API_BASE}/api/events`);
+      if (allEventsRes.ok) {
+          const allEventsData = await allEventsRes.json();
+          const eventsArray = Array.isArray(allEventsData) ? allEventsData : allEventsData.eventos || [];
+          setAllEvents(eventsArray);
       }
 
     } catch (error) {
@@ -327,6 +339,12 @@ export default function VolunteerPanel() {
       setVoiceModalOpen(false);
       window.speechSynthesis.cancel(); 
       setSelectedEvent(evento); 
+  };
+
+  const getSlotsLabel = (evento: any) => {
+      const disponibles = Number(evento?.plazas_disponibles ?? 0) || 0;
+      const totales = Number(evento?.plazas_totales ?? evento?.plazas_disponibles ?? 10) || 10;
+      return `${disponibles}/${totales}`;
   };
 
   return (
@@ -509,8 +527,13 @@ export default function VolunteerPanel() {
                 <div key={index} onClick={() => setSelectedEvent(evento)} className="flex flex-col py-4 border-b border-slate-100 group cursor-pointer hover:bg-red-50 rounded-lg px-3 transition-colors mb-2">
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-slate-800 font-bold text-lg group-hover:text-red-600 transition-colors">{evento.titulo}</span>
-                    <div className="flex items-center gap-1 text-xs font-bold bg-green-100 text-green-700 px-3 py-1 rounded-full border border-green-200">
-                      {evento.match_percentage}% Match
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1 text-xs font-bold bg-blue-100 text-blue-700 px-3 py-1 rounded-full border border-blue-200">
+                        {getSlotsLabel(evento)}
+                      </div>
+                      <div className="flex items-center gap-1 text-xs font-bold bg-green-100 text-green-700 px-3 py-1 rounded-full border border-green-200">
+                        {evento.match_percentage}% Match
+                      </div>
                     </div>
                   </div>
                   <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">{evento.justification}</p>
@@ -537,8 +560,13 @@ export default function VolunteerPanel() {
                 <div key={index} onClick={() => setSelectedEvent(rec)} className="flex flex-col py-4 border-b border-slate-100 group cursor-pointer hover:bg-blue-50 rounded-lg px-3 transition-colors mb-2">
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-slate-800 font-bold text-lg group-hover:text-blue-600 transition-colors">{rec.nombre || rec.titulo}</span>
-                    <div className="flex items-center gap-2 text-slate-600 text-xs bg-white border border-slate-200 px-2 py-1 rounded-full font-medium shadow-sm">
-                      {rec.horario} <MapPin size={12} className="text-red-500" fill="#ef4444" />
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1 text-xs font-bold bg-blue-100 text-blue-700 px-3 py-1 rounded-full border border-blue-200">
+                        {getSlotsLabel(rec)}
+                      </div>
+                      <div className="flex items-center gap-2 text-slate-600 text-xs bg-white border border-slate-200 px-2 py-1 rounded-full font-medium shadow-sm">
+                        {rec.horario} <MapPin size={12} className="text-red-500" fill="#ef4444" />
+                      </div>
                     </div>
                   </div>
                   <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">{rec.justification || "Evento recomendado."}</p>
@@ -557,8 +585,13 @@ export default function VolunteerPanel() {
                 ) : (
                     localEvents.map((evento, idx) => (
                         <div key={idx} onClick={() => setSelectedEvent(evento)} className="min-w-[280px] bg-slate-50 border border-slate-200 p-5 rounded-2xl hover:border-red-300 hover:shadow-md transition cursor-pointer">
-                            <div className="flex items-center gap-2 text-red-600 mb-3 text-sm font-bold">
-                                <CalendarDays size={16}/> {evento.fecha || "Próximamente"}
+                            <div className="flex items-center justify-between gap-2 mb-3">
+                                <div className="flex items-center gap-2 text-red-600 text-sm font-bold">
+                                    <CalendarDays size={16}/> {evento.fecha || "Próximamente"}
+                                </div>
+                                <span className="text-xs font-bold bg-blue-100 text-blue-600 px-2 py-1 rounded-full">
+                                  {getSlotsLabel(evento)}
+                                </span>
                             </div>
                             <h3 className="font-bold text-slate-800 mb-2 line-clamp-1">{evento.titulo}</h3>
                         </div>
@@ -615,6 +648,51 @@ export default function VolunteerPanel() {
                 </MapContainer>
             </div>
         </div>
+
+        <section className="bg-slate-900 rounded-[3.5rem] p-10 text-white shadow-2xl border border-white/5 mt-12 mb-12">
+          <div className="flex items-center gap-4 mb-10">
+            <CalendarDays className="text-red-300" size={32} />
+            <h2 className="text-4xl font-black">Todos los Eventos Disponibles</h2>
+          </div>
+
+          {allEvents.length === 0 ? (
+            <p className="text-slate-400 text-lg text-center py-12">No hay eventos disponibles en este momento.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+              {allEvents.map((evento, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => setSelectedEvent(evento)}
+                  className="bg-white/5 border border-white/10 p-8 rounded-[2.5rem] hover:bg-white/10 transition-all flex flex-col justify-between group cursor-pointer"
+                >
+                  <div>
+                    <div className="flex justify-between items-start mb-6 gap-4">
+                      <span className="text-xs font-black text-red-300 bg-red-400/10 px-4 py-1.5 rounded-full uppercase tracking-[0.15em]">
+                        {evento.ciudad || 'General'}
+                      </span>
+                      <span className="text-xs font-bold text-blue-200 bg-blue-400/20 px-3 py-1 rounded-md">
+                        Plazas: {getSlotsLabel(evento)}
+                      </span>
+                    </div>
+                    <h3 className="text-2xl font-bold mb-3 group-hover:text-red-300 transition-colors leading-tight">{evento.titulo || 'Actividad solidaria'}</h3>
+                    <p className="text-slate-300 text-sm mb-6 line-clamp-3 leading-relaxed">{evento.descripcion_detallada || evento.justification || "Evento especial de voluntariado."}</p>
+                    <p className="text-xs text-slate-400 mb-8">{evento.fecha || "Próximamente"} {evento.horario ? `- ${evento.horario}` : ""}</p>
+                  </div>
+
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedEvent(evento);
+                    }}
+                    className="w-full py-4 bg-white text-slate-900 rounded-2xl font-black flex items-center justify-center gap-3 hover:bg-red-400 hover:text-white transition-all"
+                  >
+                    <CalendarDays size={20} /> VER DETALLE
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
     </div>
   );

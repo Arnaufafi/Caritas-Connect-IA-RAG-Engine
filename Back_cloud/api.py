@@ -366,6 +366,33 @@ def get_city_events(ciudad: str):
         print(f"❌ Error al recuperar eventos por ciudad: {e}")
         return {"eventos": []}
 
+def _safe_int(value, default=0):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+def _normalize_event(item: dict):
+    plazas_disponibles = _safe_int(item.get('plazas_disponibles'), 0)
+    plazas_totales = _safe_int(item.get('plazas_totales'), plazas_disponibles if plazas_disponibles > 0 else 10)
+    return {
+        **item,
+        "plazas_disponibles": plazas_disponibles,
+        "plazas_totales": plazas_totales,
+    }
+
+@app.get("/api/events")
+def get_all_events():
+    """Devuelve el catálogo completo de eventos con plazas normalizadas para frontend."""
+    try:
+        table = dynamodb.Table('Eventos')
+        items = table.scan().get('Items', [])
+        eventos = [_normalize_event(item) for item in items]
+        return {"eventos": eventos}
+    except Exception as e:
+        print(f"❌ Error al recuperar todos los eventos: {e}")
+        return {"eventos": []}
+
 # --- Ejecución ---
 if __name__ == "__main__":
     import uvicorn

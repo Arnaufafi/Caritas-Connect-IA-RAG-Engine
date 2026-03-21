@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Heart, Coins, Users, ArrowRight, Save, Undo2, CheckCircle2, Loader2, LogOut, Calendar, Package, Truck, Clock, Filter, Trash2, XCircle } from 'lucide-react';
+import { Heart, Coins, Users, ArrowRight, Undo2, Loader2, LogOut, Calendar, Package, Truck, Clock, Filter, XCircle } from 'lucide-react';
 
 const API_BASE = "http://localhost:8080";
 
@@ -23,6 +23,11 @@ export default function CaritasApp() {
   const [activity, setActivity] = useState<any>({ voluntariado: [], donaciones: [], solicitudes: [] });
   const [dateRange, setDateRange] = useState({ start: new Date().toISOString().split('T')[0], end: '2099-12-31' });
 
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  
+  // Hardcoded por ahora (luego lo puedes traer del backend)
+  const HARD_CODED_RELIABILITY = 78;
+  
   useEffect(() => {
     const storedUser = localStorage.getItem('caritas_user');
     if (storedUser) {
@@ -33,6 +38,17 @@ export default function CaritasApp() {
     }
     setIsCheckingAuth(false);
   }, []);
+
+  useEffect(() => {
+    if (!isProfileModalOpen) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsProfileModalOpen(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isProfileModalOpen]);
 
   const fetchUserActivity = async (userId: string) => {
     try {
@@ -138,7 +154,13 @@ export default function CaritasApp() {
         </div>
         {user && (
           <div className="flex items-center gap-4">
-            <span className="hidden md:inline text-sm font-bold text-slate-500 bg-slate-100 px-4 py-2 rounded-full border">👤 {user.email}</span>
+            <button
+              onClick={() => setIsProfileModalOpen(true)}
+              className="hidden md:inline text-sm font-bold text-slate-500 bg-slate-100 px-4 py-2 rounded-full border hover:border-red-300 hover:text-red-600 transition-colors"
+              title="Ver perfil"
+            >
+              👤 {user.email}
+            </button>
             <button onClick={handleLogout} className="text-slate-400 hover:text-red-600 font-bold transition-colors flex items-center gap-2"><LogOut size={18}/> Salir</button>
           </div>
         )}
@@ -305,6 +327,63 @@ export default function CaritasApp() {
               )}
               <button onClick={saveProfile} className="w-full py-6 bg-slate-900 text-white rounded-[1.5rem] font-black text-xl hover:bg-red-600 transition-all shadow-xl">ACTIVAR PERFIL</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {isProfileModalOpen && user && (
+        <div
+          className="fixed inset-0 bg-black/40 z-[60] flex items-center justify-center px-4"
+          onClick={() => setIsProfileModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-3xl p-8 border border-slate-200 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-6">
+              <h3 className="text-2xl font-black tracking-tight">Perfil de usuario</h3>
+              <button
+                onClick={() => setIsProfileModalOpen(false)}
+                className="text-slate-400 hover:text-red-600 font-bold"
+                title="Cerrar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4 text-sm">
+              <div>
+                <p className="text-slate-400 font-bold uppercase text-[11px]">Email</p>
+                <p className="font-semibold text-slate-800">{user.email || 'No disponible'}</p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-bold uppercase text-[11px]">ID Usuario</p>
+                <p className="font-semibold text-slate-800">{user.id_usuario || 'No disponible'}</p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-bold uppercase text-[11px]">Roles</p>
+                <p className="font-semibold text-slate-800">
+                  {Array.isArray(user.rol) && user.rol.length > 0 ? user.rol.join(', ') : 'Sin roles'}
+                </p>
+              </div>
+
+              <div className="mt-2 p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <p className="text-emerald-700 font-bold uppercase text-[11px]">Grado de fiabilidad</p>
+                <p className="text-2xl font-black text-emerald-700">{HARD_CODED_RELIABILITY}%</p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setIsProfileModalOpen(false);
+                window.location.href = '/admin';
+              }}
+              className="w-full mt-6 py-3 bg-slate-900 text-white rounded-2xl font-bold hover:bg-red-600 transition-colors"
+            >
+              📊 Panel de Administración
+            </button>
           </div>
         </div>
       )}
