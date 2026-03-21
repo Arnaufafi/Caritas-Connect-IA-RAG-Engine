@@ -1,145 +1,246 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Body
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List, Optional, Any
 import boto3
 import requests
 import uuid
+import traceback
+from datetime import datetime
 from sentence_transformers import SentenceTransformer
 from groq import Groq
 
-app = FastAPI(title="Cáritas AI - API Core")
+app = FastAPI(title="Cáritas AI - Back Cloud Core")
 
-# --- Configuraciones e Inicialización ---
-model_embed = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
-dynamodb = boto3.resource('dynamodb', endpoint_url='http://localhost:8000', region_name='eu-west-1')
-OS_URL = "http://localhost:9200"
-groq_client = Groq(api_key="TU_API_KEY_DE_GROQ")
+# --- 1. CONFIGURACIÓN DE CORS ---
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], 
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-# --- Modelos Pydantic ---
-class User(BaseModel):
-    id_usuario: str
+# --- 2. INICIALIZACIÓN DE SERVICIOS ---
+print("⏳ Cargando modelos y servicios...")
+try:
+    model_embed = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+    dynamodb = boto3.resource(
+        'dynamodb', 
+        endpoint_url='http://localhost:8000', 
+        region_name='eu-west-1',
+        aws_access_key_id='mock', 
+        aws_secret_access_key='mock'
+    )
+    OS_URL = "http://localhost:9200"
+    groq_client = Groq(api_key="TU_API_KEY_DE_GROQ")
+except Exception as e:
+    print(f"❌ Error al inicializar servicios: {e}")
+
+# --- 3. MODELOS PYDANTIC ---
+class UserSignUp(BaseModel):
     email: str
+    password: str
     rol: List[str]
+
+class DonorProfile(BaseModel):
+    id_usuario: str
     nombre: str
+    tipo_donante: str
+    ciudad: str
+    descripcion: str
+    preferencias_donacion: List[str]
 
-class MatchRequest(BaseModel):
-    id_actor: str # ID del Voluntario, Donante o Beneficiario
+class BeneficiaryProfile(BaseModel):
+    id_usuario: str
+    estado_ficha: str
+    resumen_situacion: str
+    condiciones_vivienda: str
+
+class VolunteerProfile(BaseModel):
+    id_usuario: str
+    nombre: str
+    ciudad: str
+    edad: int
+    descripcion_habilidades: str
+
+# --- 4. SALVAVIDAS: CREACIÓN DE TODAS LAS TABLAS ---
+def init_db():
+    tablas_necesarias = {
+        'Usuarios': 'id_usuario',
+        'Voluntarios': 'id_voluntario',
+        'Donantes': 'id_donante',
+        'Beneficiarios': 'id_beneficiario'
+    }
+    try:
+        tablas_existentes = dynamodb.meta.client.list_tables()['TableNames']
+        for nombre_tabla, pk in tablas_necesarias.items():
+            if nombre_tabla not in tablas_existentes:
+                print(f"📦 Creando tabla '{nombre_tabla}'...")
+                dynamodb.create_table(
+                    TableName=nombre_tabla,
+                    KeySchema=[{'AttributeName': pk, 'KeyType': 'HASH'}],
+                    AttributeDefinitions=[{'AttributeName': pk, 'AttributeType': 'S'}],
+                    ProvisionedThroughput={'ReadCapacityUnits': 5, 'WriteCapacityUnits': 5}
+                ).wait_until_exists()
+                print(f"✅ Tabla '{nombre_tabla}' lista.")
+    except Exception as e:
+        print(f"⚠️ Error verificando tablas DB. ¿Está Docker corriendo en el puerto 8000? Detalles: {e}")
+
+init_db()
+
+# --- 5. HELPERS ---
+def append_user_role(id_usuario: str, nuevo_rol: str):
+    """Añade el nuevo rol sin borrar los anteriores en DynamoDB"""
+    try:
+        table = dynamodb.Table('Usuarios')
+        res = table.get_item(Key={'id_usuario': id_usuario})
+        if 'Item' in res:
+            roles_actuales = res['Item'].get('rol', [])
+            if nuevo_rol not in roles_actuales:
+                nuevos_roles = [nuevo_rol] if roles_actuales == ["Pendiente"] else roles_actuales + [nuevo_rol]
+                table.update_item(
+                    Key={'id_usuario': id_usuario},
+                    UpdateExpression="SET rol = :r",
+                    ExpressionAttributeValues={':r': nuevos_roles}
+                )
+                print(f"✅ Roles del usuario actualizados a: {nuevos_roles}")
+    except Exception as e:
+        print(f"⚠️ Error actualizando rol: {e}")
+
+async def sync_to_opensearch(index: str, id_val: str, texto: str):
+    try:
+        vector = model_embed.encode([texto])[0].tolist()
+        payload = {"id": id_val, "vector_field": vector, "texto_busqueda": texto}
+        requests.post(f"{OS_URL}/{index}/_doc/{id_val}", json=payload, timeout=2)
+    except:
+        print(f"⚠️ OpenSearch no disponible para {index}. (Ignorar si no estás probando IA aún)")
 
 # ---------------------------------------------------------
-# 1. AUTENTICACIÓN Y USUARIOS
+# 6. ENDPOINTS DE AUTENTICACIÓN
 # ---------------------------------------------------------
+
+@app.post("/auth/signup")
+async def auth_signup(user_data: UserSignUp):
+    try:
+        # Validación anti-cuelgues de DynamoDB
+        if not user_data.email.strip() or not user_data.password.strip():
+            raise HTTPException(status_code=400, detail="El email y la contraseña no pueden estar vacíos")
+
+        table = dynamodb.Table('Usuarios')
+        user_id = str(uuid.uuid4())
+        
+        new_user = {
+            "id_usuario": user_id,
+            "email": user_data.email.strip(),
+            "password_hash": f"hashed_{user_data.password.strip()}",
+            "rol": user_data.rol,
+            "fecha_registro": datetime.now().isoformat()
+        }
+        
+        table.put_item(Item=new_user)
+        print(f"👤 Nuevo usuario registrado: {user_data.email}")
+        return {"message": "OK", "id_usuario": user_id, "user": new_user}
+    
+    except HTTPException as he:
+        raise he # Dejamos pasar el 400 limpiamente
+    except Exception as e:
+        print("\n❌ --- ERROR CRÍTICO EN SIGNUP ---")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/auth/login")
-async def auth_login(login_data: dict):
-    # Aquí iría la lógica de verificación de password_hash
-    table = dynamodb.Table('Usuarios')
-    response = table.get_item(Key={'id_usuario': login_data['id_usuario']})
-    if 'Item' not in response:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado")
-    return {"token": "mock-jwt-token", "user": response['Item']}
+async def auth_login(login_data: dict = Body(...)):
+    try:
+        email_buscado = login_data.get('email', '').strip()
+        if not email_buscado:
+            raise HTTPException(status_code=400, detail="Por favor, introduce tu email")
 
-@app.get("/users", response_model=List[User])
-async def get_users():
-    table = dynamodb.Table('Usuarios')
-    return table.scan()['Items']
-
-# ---------------------------------------------------------
-# 2. GESTIÓN DE PERFILES (Dual Write)
-# ---------------------------------------------------------
-
-async def sync_to_opensearch(index, id_val, texto):
-    vector = model_embed.encode([texto])[0].tolist()
-    payload = {"id": id_val, "vector_field": vector, "texto_busqueda": texto}
-    requests.post(f"{OS_URL}/{index}/_doc/{id_val}", json=payload)
-
-@app.put("/volunteers/{id_voluntario}")
-async def update_volunteer(id_voluntario: str, data: dict):
-    table = dynamodb.Table('Voluntarios')
-    # Guardar en Dynamo
-    table.put_item(Item=data)
-    # Sincronizar vector en OpenSearch (Habilidades + Ciudad)
-    texto_rag = f"{data.get('descripcion_habilidades')} en {data.get('ciudad')}"
-    await sync_to_opensearch('voluntarios_index', id_voluntario, texto_rag)
-    return {"status": "updated"}
-
-# ---------------------------------------------------------
-# 3. EVENTOS Y CAMPAÑAS
-# ---------------------------------------------------------
-
-@app.post("/events/volunteer")
-async def create_volunteer_event(event: dict):
-    event['id_evento'] = str(uuid.uuid4())
-    table = dynamodb.Table('Eventos')
-    table.put_item(Item=event)
-    # Vectorizar para RAG
-    texto_rag = f"{event['titulo']}. {event['descripcion_detallada']}"
-    await sync_to_opensearch('eventos_index', event['id_evento'], texto_rag)
-    return event
-
-# ---------------------------------------------------------
-# 4. MOTORES DE IA (RAG CORE)
-# ---------------------------------------------------------
-
-def get_ai_justification(prompt_context):
-    chat_completion = groq_client.chat.completions.create(
-        messages=[{"role": "user", "content": prompt_context}],
-        model="llama3-8b-8192",
-    )
-    return chat_completion.choices[0].message.content
-
-@app.post("/predict/volunteer-match")
-async def predict_volunteer_match(request: MatchRequest):
-    # 1. Obtener perfil del voluntario de Dynamo
-    vol_table = dynamodb.Table('Voluntarios')
-    vol = vol_table.get_item(Key={'id_voluntario': request.id_actor})['Item']
-    
-    # 2. Buscar eventos similares en OpenSearch (k-NN)
-    vector = model_embed.encode([f"{vol['descripcion_habilidades']} en {vol['ciudad']}"])[0].tolist()
-    query = {
-        "size": 2,
-        "query": {"knn": {"vector_field": {"vector": vector, "k": 2}}}
-    }
-    os_res = requests.post(f"{OS_URL}/eventos_index/_search", json=query).json()
-    
-    matches = []
-    for hit in os_res['hits']['hits']:
-        # 3. Generar justificación con LLM
-        contexto = f"Voluntario: {vol['nombre']}, habilidades: {vol['descripcion_habilidades']}. Evento: {hit['_source']['texto_busqueda']}. Escribe una invitación breve y motivadora."
-        justification = get_ai_justification(contexto)
+        table = dynamodb.Table('Usuarios')
+        response = table.scan()
+        user = next((item for item in response.get('Items', []) if item.get('email') == email_buscado), None)
         
-        matches.append({
-            "id_evento": hit['_id'],
-            "match_percentage": round(hit['_score'] * 100, 2),
-            "justification": justification
-        })
-    
-    return {"eventos": matches}
+        if not user:
+            print(f"❌ Intento de login fallido: '{email_buscado}' no encontrado")
+            raise HTTPException(status_code=404, detail="Usuario no encontrado. ¿Te has registrado?")
+            
+        print(f"🔑 Login exitoso: {email_buscado}")
+        return {"token": "mock-jwt-token", "user": user}
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        print("\n❌ --- ERROR CRÍTICO EN LOGIN ---")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail="Error interno del servidor")
 
-@app.post("/predict/beneficiary-objects")
-async def predict_beneficiary_objects(request: MatchRequest):
-    # 1. Obtener situación del beneficiario
-    ben_table = dynamodb.Table('Beneficiarios')
-    ben = ben_table.get_item(Key={'id_beneficiario': request.id_actor})['Item']
-    
-    # 2. Buscar objetos en inventario que cubran la necesidad
-    vector = model_embed.encode([f"{ben['resumen_situacion']} {ben['condiciones_vivienda']}"])[0].tolist()
-    query = {
-        "size": 3,
-        "query": {"knn": {"vector_field": {"vector": vector, "k": 3}}}
-    }
-    os_res = requests.post(f"{OS_URL}/objetos_index/_search", json=query).json()
-    
-    recursos = []
-    for hit in os_res['hits']['hits']:
-        # 3. Justificación con IA
-        contexto = f"Situación: {ben['resumen_situacion']}. Recurso: {hit['_source']['texto_busqueda']}. Explica brevemente por qué se asigna este recurso."
-        recursos.append({
-            "id_objeto": hit['_id'],
-            "nombre": hit['_source']['texto_busqueda'].split('.')[0],
-            "justification": get_ai_justification(contexto)
-        })
+# ---------------------------------------------------------
+# 7. ENDPOINTS DE PERFILES
+# ---------------------------------------------------------
+
+def clean_dict(d: dict):
+    """Limpia strings vacíos que rompen DynamoDB"""
+    return {k: (v if v != "" else "N/A") for k, v in d.items()}
+
+@app.post("/profiles/volunteer")
+async def create_volunteer_profile(profile: VolunteerProfile):
+    try:
+        table = dynamodb.Table('Voluntarios')
+        item = clean_dict(profile.dict())
         
-    return {"recursos_asignados": {"objetos": recursos}}
+        # El ID de voluntario es el mismo que el de usuario
+        item['id_voluntario'] = profile.id_usuario
+        del item['id_usuario']
+        
+        table.put_item(Item=item)
+        append_user_role(profile.id_usuario, "Voluntario")
+        
+        texto = f"Voluntario {profile.nombre} en {profile.ciudad}. Habilidades: {profile.descripcion_habilidades}"
+        await sync_to_opensearch("voluntarios_index", item['id_voluntario'], texto)
+        
+        return {"status": "OK", "id": item['id_voluntario']}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/profiles/donor")
+async def create_donor_profile(profile: DonorProfile):
+    try:
+        table = dynamodb.Table('Donantes')
+        item = clean_dict(profile.dict())
+        
+        item['id_donante'] = profile.id_usuario
+        del item['id_usuario']
+        
+        table.put_item(Item=item)
+        append_user_role(profile.id_usuario, "Donante")
+        
+        texto = f"Donante {profile.tipo_donante} en {profile.ciudad}. {profile.descripcion}. Prefiere: {', '.join(profile.preferencias_donacion)}"
+        await sync_to_opensearch("donantes_index", item['id_donante'], texto)
+        
+        return {"status": "OK", "id": item['id_donante']}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/profiles/beneficiary")
+async def create_beneficiary_profile(profile: BeneficiaryProfile):
+    try:
+        table = dynamodb.Table('Beneficiarios')
+        item = clean_dict(profile.dict())
+        
+        item['id_beneficiario'] = profile.id_usuario
+        del item['id_usuario']
+        
+        table.put_item(Item=item)
+        append_user_role(profile.id_usuario, "Beneficiario")
+        
+        texto = f"Situación: {profile.resumen_situacion}. Vivienda: {profile.condiciones_vivienda}"
+        await sync_to_opensearch("beneficiarios_index", item['id_beneficiario'], texto)
+        
+        return {"status": "OK", "id": item['id_beneficiario']}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
 
 # --- Ejecución ---
 if __name__ == "__main__":

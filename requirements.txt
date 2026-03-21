@@ -7,3 +7,5 @@ Groq
 sentence-transformers
 scikit-learn
 numpy
+uvicorn
+fastapi
