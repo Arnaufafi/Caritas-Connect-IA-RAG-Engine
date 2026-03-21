@@ -2,3 +2,10 @@ aws-cdk-lib>=2.236.0,<3.0.0
 constructs>=10.0.0,<11.0.0
 python-dotenv
 tldextract
+boto3
+Groq
+sentence-transformers
+scikit-learn
+numpy
+uvicorn
+fastapi

@@ -1,0 +1,9 @@
+id_usuario,email,password_hash,rol,fecha_registro
+vol-pau-1234,pau@caritas.org,$2b$12$KjMockHashPau1234567890abcdefghijklmnopqr,"[""Voluntario""]",2026-01-10
+vol-marc-5678,marc@caritas.org,$2b$12$KjMockHashMarc567890abcdefghijklmnopqr,"[""Voluntario""]",2026-01-12
+vol-elena-9012,elena@caritas.org,$2b$12$KjMockHashElena90120abcdefghijklmnopqr,"[""Voluntario""]",2026-02-01
+don-hotel-1234,info@hotelsol.com,$2b$12$KjMockHashDonHotel1234567890abcdefghij,"[""Donante""]",2026-01-15
+don-super-5678,contacto@supercamp.es,$2b$12$KjMockHashDonSuper567890abcdefghij,"[""Donante""]",2026-02-05
+don-part-9012,familia.martinez@email.com,$2b$12$KjMockHashDonPart90120abcdefghij,"[""Donante""]",2026-02-10
+ben-familia-1,familia1@caritas.org,$2b$12$KjMockHashBenFam10abcdefghijklmnopqr,"[""Beneficiario""]",2026-03-01
+ben-anciano-2,anciano2@caritas.org,$2b$12$KjMockHashBenAnc20abcdefghijklmnopqr,"[""Beneficiario""]",2026-03-05
