@@ -13,6 +13,7 @@ import random
 import urllib.parse
 import smtplib
 from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -394,23 +395,65 @@ def subscribe_to_event(req: SubscribeRequest):
         tabla.put_item(Item=nueva_inscripcion)
 
         # 2. GENERAR LINK DE GOOGLE CALENDAR
-        # Parseamos los textos para que se puedan leer en una URL
         titulo_url = urllib.parse.quote(f"❤ Voluntariado Cáritas: {req.titulo_evento}")
         detalles_url = urllib.parse.quote(f"Gracias por apuntarte como voluntario.\n\nActividad: {req.titulo_evento}\nLugar: {req.ciudad}")
         ubicacion_url = urllib.parse.quote(req.ciudad)
         
-        # Plantilla universal de Google Calendar
         gcal_link = f"https://calendar.google.com/calendar/render?action=TEMPLATE&text={titulo_url}&details={detalles_url}&location={ubicacion_url}"
 
-        # 3. ENVÍO DE EMAIL 
-        # Para la Hackathon, un simple print queda muy bien en los logs del servidor.
+        # 3. ENVÍO DE EMAIL CON DISEÑO GOURMET (HTML)
         print(f"\n✅ [EMAIL ENVIADO EXITO] -> Destinatario: {req.email}")
-        print(f"Asunto: Confirmación de inscripción a {req.titulo_evento}\n")
-
-        msg = MIMEText(f"Hola,\nTe confirmamos tu plaza en: {req.titulo_evento}.")
-        msg['Subject'] = "Confirmación Cáritas"
+        
+        msg = MIMEMultipart("alternative")
+        msg['Subject'] = f"Confirmación de tu misión: {req.titulo_evento} ❤️"
         msg['From'] = "botlyaitgn@gmail.com"
         msg['To'] = req.email
+
+        # --- PLANTILLA HTML PREMIUM ---
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f5;">
+            <div style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                
+                <div style="background-color: #dc2626; padding: 40px 20px; text-align: center;">
+                    <h1 style="color: #ffffff; margin: 0; font-size: 28px; letter-spacing: -0.5px;">¡Inscripción Confirmada!</h1>
+                </div>
+                
+                <div style="padding: 40px 30px;">
+                    <p style="font-size: 16px; color: #475569; line-height: 1.6; margin-top: 0;">
+                        Hola,<br><br>
+                        ¡Gracias por dar el paso! Tu participación ayuda a hacer un mundo un poco mejor. Te confirmamos que tu plaza ha sido reservada con éxito en nuestra red de Cáritas.
+                    </p>
+                    
+                    <div style="background-color: #fef2f2; border-left: 4px solid #dc2626; padding: 20px; border-radius: 8px; margin: 30px 0;">
+                        <h3 style="margin: 0 0 10px 0; color: #991b1b; font-size: 18px;">Detalles de la Misión</h3>
+                        <p style="margin: 5px 0; color: #334155; font-size: 15px;"><strong>📌 Actividad:</strong> {req.titulo_evento}</p>
+                        <p style="margin: 5px 0; color: #334155; font-size: 15px;"><strong>📍 Ubicación:</strong> {req.ciudad}</p>
+                        <p style="margin: 5px 0; color: #334155; font-size: 15px;"><strong>🟢 Estado:</strong> Confirmado</p>
+                    </div>
+
+                    <div style="text-align: center; margin-top: 40px;">
+                        <a href="{gcal_link}" style="background-color: #0f172a; color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px; display: inline-block;">
+                            📅 Añadir a mi calendario
+                        </a>
+                    </div>
+                </div>
+                
+                <div style="background-color: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+                    <p style="margin: 0; color: #94a3b8; font-size: 13px;">
+                        Comunidad Cáritas - Plataforma de Voluntariado Inteligente<br>
+                        Por favor, no respondas a este correo.
+                    </p>
+                </div>
+                
+            </div>
+        </body>
+        </html>
+        """
+
+        # Adjuntamos el HTML al mensaje
+        msg.attach(MIMEText(html_content, 'html'))
 
         with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
             server.login("botlyaitgn@gmail.com", "koaz hkib lyxm terx")
@@ -421,7 +464,8 @@ def subscribe_to_event(req: SubscribeRequest):
     except Exception as e:
         print(f"❌ Error en inscripción: {e}")
         raise HTTPException(status_code=500, detail="Error al procesar la inscripción")
-    
+
+  
 # --- CREAR EVENTO ---
 @app.post("/api/events/create")
 async def create_event(event_data: EventCreate):

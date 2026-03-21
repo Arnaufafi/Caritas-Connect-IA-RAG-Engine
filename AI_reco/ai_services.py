@@ -172,42 +172,36 @@ from datetime import datetime
 
 def obtener_recomendaciones(texto_transcrito, id_usuario):
     """
-    Flujo 1 (Asíncrono / Worker):
-    Cruza lo que el usuario ha dicho por voz/texto con su perfil vectorial y los eventos disponibles.
-    Devuelve 3 recomendaciones detalladas con justificación.
+    Flujo 1: Cruza lo que el usuario ha dicho por voz/texto con su perfil real.
     """
-    # 1. Recuperamos el contexto del usuario
+    # 1. Recuperamos el contexto REAL del usuario de la base de datos
     vol_vector = get_vector_from_os('voluntarios_index', id_usuario)
     vol_data = dynamodb.Table('Voluntarios').get_item(Key={'id_voluntario': id_usuario}).get('Item', {})
     
-    # 2. Hacemos la red más amplia (10 en lugar de 5) para que la IA tenga más opciones donde buscar el título exacto
     if vol_vector:
         event_ids = search_in_opensearch(vol_vector, 'eventos_index', top_k=10)
         events_data = get_items_from_dynamo('Eventos', 'id_evento', event_ids)
     else:
         events_data = dynamodb.Table('Eventos').scan(Limit=10).get('Items', [])
 
-    # 3. Prompt super-vitaminado para Groq
     system_prompt = """Eres el motor de recomendaciones avanzado de Cáritas.
-    El usuario ha enviado una petición específica. Analiza el texto, compáralo con su perfil y el catálogo de eventos.
+    El usuario ha enviado una petición específica. Analiza el texto, compáralo con su PERFIL y el catálogo de eventos.
     
-    REGLAS ESTRICTAS DE BÚSQUEDA:
-    1. MATCH DIRECTO: Es obligatorio que busques las palabras clave de la petición del usuario y las compares directamente con el TÍTULO ('titulo' o 'nombre') de las actividades disponibles, no te limites a buscar solo en la descripción.
-    2. Selecciona EXACTAMENTE las 3 opciones que mejor encajen (o todas si hay menos de 3).
-    3. Extrae toda la información disponible del evento (título, descripción, fecha, horario).
-    4. Redacta una 'justification' en SEGUNDA PERSONA, siendo empático, explicando por qué este evento concreto encaja perfectamente con lo que acaba de pedir.
-    5. Devuelve EXACTAMENTE este JSON (sin texto adicional, sin disculpas, sin explicaciones, solo el JSON):
-
-    Devuelve EXACTAMENTE este JSON respetando los nombres de las claves:
+    REGLAS ESTRICTAS DE BÚSQUEDA Y RESPUESTA:
+    1. MATCH DIRECTO: Busca las palabras clave de la petición y compáralas con el TÍTULO ('titulo' o 'nombre') de los eventos.
+    2. Selecciona EXACTAMENTE las 3 opciones que mejor encajen.
+    3. CERO ALUCINACIONES: Basa tu 'justification' ÚNICAMENTE en el campo 'descripcion_habilidades' del PERFIL DEL VOLUNTARIO. Si no dice que tiene vehículo, NO menciones vehículos. Usa solo lo que sabes de él.
+    
+    Devuelve EXACTAMENTE este JSON:
     {
       "recomendaciones": [
         { 
           "id_actividad": "ID_DEL_EVENTO", 
           "nombre": "TITULO_DEL_EVENTO", 
-          "descripcion_detallada": "Descripción extraída de los datos",
-          "fecha": "Fecha del evento si existe",
-          "horario": "Horario si existe, o 'A convenir'", 
-          "justification": "Hola, como mencionaste que tienes furgoneta, este evento..." 
+          "descripcion_detallada": "Descripción del evento",
+          "fecha": "Fecha del evento",
+          "horario": "Horario o 'A convenir'", 
+          "justification": "Hola, según tu perfil donde mencionas [Habilidad Real], este evento encaja porque..." 
         }
       ]
     }"""
@@ -232,7 +226,7 @@ def obtener_decision(texto_transcrito):
     }"""
     
     user_prompt = f"TRANSCRIPCIÓN DE VOZ: '{texto_transcrito}'"
-    
+     
     return call_groq_json(system_prompt, user_prompt)
 
 def actualizar_evento(id_usuario, id_evento):
