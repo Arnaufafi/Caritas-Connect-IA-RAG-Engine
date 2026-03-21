@@ -1,14 +1,38 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Heart, ArrowLeft, Loader2, PackageOpen, Truck, Check, AlertCircle, X } from 'lucide-react';
+import { Heart, ArrowLeft, Loader2, PackageOpen, Truck, Check, AlertCircle, X, Package } from 'lucide-react';
 
 const API_BASE = "http://localhost:8080";
+
+// --- COMPONENTE DE TRACKING VISUAL ---
+const TrackingPipeline = ({ estado }: { estado: string }) => {
+  const step = estado === 'Pendiente' ? 1 : (estado === 'En Camino' ? 2 : 3);
+  return (
+      <div className="flex items-center justify-between w-full mt-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-[0_2px_10px_-3px_rgba(0,0,0,0.05)]">
+          <div className={`flex flex-col items-center ${step >= 1 ? 'text-blue-600' : 'text-slate-300'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${step >= 1 ? 'bg-blue-100' : 'bg-slate-100'}`}>1</div>
+              <span className="text-[9px] font-bold mt-2 uppercase tracking-widest">Recibido</span>
+          </div>
+          <div className={`flex-1 h-1 mx-2 rounded-full transition-colors duration-500 ${step >= 2 ? 'bg-amber-400' : 'bg-slate-100'}`}></div>
+          <div className={`flex flex-col items-center ${step >= 2 ? 'text-amber-600' : 'text-slate-300'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${step >= 2 ? 'bg-amber-100' : 'bg-slate-100'}`}>2</div>
+              <span className="text-[9px] font-bold mt-2 uppercase tracking-widest">En Camino</span>
+          </div>
+          <div className={`flex-1 h-1 mx-2 rounded-full transition-colors duration-500 ${step >= 3 ? 'bg-green-500' : 'bg-slate-100'}`}></div>
+          <div className={`flex flex-col items-center ${step >= 3 ? 'text-green-600' : 'text-slate-300'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${step >= 3 ? 'bg-green-100' : 'bg-slate-100'}`}>3</div>
+              <span className="text-[9px] font-bold mt-2 uppercase tracking-widest">Entregado</span>
+          </div>
+      </div>
+  );
+};
 
 export default function DonorPanel() {
   const [user, setUser] = useState<any>(null);
   const [donorData, setDonorData] = useState<any>(null);
   const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [myDonations, setMyDonations] = useState<any[]>([]); // 👈 ESTADO PARA LAS DONACIONES
   const [isLoading, setIsLoading] = useState(true);
 
   // Estados para el Modal (Sirve tanto para recogida general como para campaña específica)
@@ -21,7 +45,7 @@ export default function DonorPanel() {
       cantidad: '',
       ciudad: '',
       direccion: '',
-      codigo_postal: '', // 👈 NUEVO INGREDIENTE
+      codigo_postal: '', 
       fecha: '',
       horario: '',
       notas: ''
@@ -33,6 +57,7 @@ export default function DonorPanel() {
       const parsedUser = JSON.parse(storedUser);
       setUser(parsedUser);
       fetchInitialData(parsedUser.id_usuario);
+      fetchUserActivity(parsedUser.id_usuario); // 👈 CARGAMOS EL TRACKING AL INICIO
     } else {
       window.location.href = '/'; 
     }
@@ -68,6 +93,17 @@ export default function DonorPanel() {
     }
   };
 
+  // 👈 NUEVA FUNCIÓN PARA TRAER LAS DONACIONES DEL USUARIO
+  const fetchUserActivity = async (userId: string) => {
+    try {
+        const res = await fetch(`${API_BASE}/api/user/activity/${userId}`);
+        if (res.ok) {
+            const data = await res.json();
+            setMyDonations(data.donaciones || []);
+        }
+    } catch (e) { console.error(e); }
+  };
+
   const openModal = (campaign: any = null) => {
       setSelectedCampaign(campaign);
       setIsModalOpen(true);
@@ -90,7 +126,6 @@ export default function DonorPanel() {
 
   // --- FUNCIÓN MAESTRA: CREAR EVENTO DE RECOGIDA ---
   const handleCreateDonationEvent = async () => {
-      // 🛡️ VALIDACIÓN: El código postal ahora es obligatorio para el backend
       if (!form.tipo_producto || !form.direccion || !form.ciudad || !form.codigo_postal) {
           alert("Por favor, rellena los campos obligatorios (Producto, Dirección, Ciudad y Código Postal).");
           return;
@@ -102,14 +137,14 @@ export default function DonorPanel() {
         ? `📦 RECOGIDA: ${selectedCampaign.titulo}`
         : `📦 RECOGIDA: Donación de ${form.tipo_producto}`;
 
-      // El payload ahora coincide 100% con la clase EventCreate de Python
       const payload = {
           titulo: tituloEvento,
           ciudad: form.ciudad,
-          codigo_postal: form.codigo_postal, // 👈 ENVIADO AL CHEF
+          codigo_postal: form.codigo_postal, 
           fecha: form.fecha || "A convenir",
           horario: form.horario || "Todo el día",
           plazas_disponibles: 1,
+          id_creador: user.id_usuario, // VITAL PARA QUE APAREZCA EN EL TRACKING
           descripcion_detallada: `EL DONANTE OFRECE: ${form.cantidad} de ${form.tipo_producto}.\n📍 DIRECCIÓN: ${form.direccion}\n📝 NOTAS: ${form.notas}\n\n(Campaña: ${selectedCampaign ? selectedCampaign.titulo : 'General'})`
       };
 
@@ -121,8 +156,9 @@ export default function DonorPanel() {
           });
 
           if (res.ok) {
-              alert("¡Solicitud enviada! Aparecerá en el mapa de los voluntarios de tu zona inmediatamente.");
+              alert("¡Solicitud enviada! Aparecerá en tu seguimiento inmediatamente.");
               closeModal();
+              fetchUserActivity(user.id_usuario); // 👈 RECARGAMOS LA LISTA AL INSTANTE
           } else {
               const errorData = await res.json();
               alert(`Error: ${errorData.detail || "No se pudo crear la misión"}`);
@@ -170,7 +206,6 @@ export default function DonorPanel() {
                 
                 <div className="grid grid-cols-2 gap-4">
                     <input placeholder="Ciudad (ej: Reus)" value={form.ciudad} onChange={e => setForm({...form, ciudad: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
-                    {/* --- NUEVO CAMPO DE CÓDIGO POSTAL --- */}
                     <input placeholder="Código Postal" value={form.codigo_postal} onChange={e => setForm({...form, codigo_postal: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
                 </div>
 
@@ -213,22 +248,53 @@ export default function DonorPanel() {
             </button>
         </div>
 
+        {/* --- 📦 SEGUIMIENTO DE MIS DONACIONES EN EL PANEL --- */}
+        <section className="mb-16">
+            <div className="flex items-center gap-3 mb-6">
+                <div className="bg-amber-100 text-amber-600 p-2 rounded-xl"><Package size={24}/></div>
+                <h2 className="text-2xl font-bold text-slate-800">Seguimiento de mis paquetes</h2>
+            </div>
+            
+            {myDonations.length === 0 ? (
+                <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm text-center py-12">
+                    <div className="bg-slate-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3"><Truck className="text-slate-300" size={28}/></div>
+                    <p className="text-slate-400 font-medium text-lg">No tienes recogidas en curso.</p>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {myDonations.map((item, idx) => (
+                        <div key={idx} className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm flex flex-col group hover:border-amber-300 hover:shadow-lg transition-all">
+                            <div className="flex justify-between items-start mb-4">
+                                <div>
+                                    <span className="font-bold text-slate-800 text-lg block leading-tight mb-1 line-clamp-2 group-hover:text-amber-600 transition-colors">{item.titulo}</span>
+                                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{item.fecha}</span>
+                                </div>
+                            </div>
+                            <div className="mt-auto">
+                                <TrackingPipeline estado={item.estado} />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </section>
+
         {/* --- TUTORIAL --- */}
         <section className="mb-16">
             <h2 className="text-2xl font-bold mb-6 text-slate-800 flex items-center gap-2"><PackageOpen className="text-amber-500" /> Tutorial de Donación</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-medium">
                 <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group hover:border-amber-400 transition-all">
-                    <div className="absolute -right-4 -top-4 text-9xl font-black text-slate-50 group-hover:text-amber-50">1</div>
+                    <div className="absolute -right-4 -top-4 text-9xl font-black text-slate-50 group-hover:text-amber-50 transition-colors">1</div>
                     <h3 className="text-xl font-bold text-slate-800 mb-2 relative z-10">Limpia y Clasifica</h3>
                     <p className="text-slate-500 relative z-10">Revisa que los alimentos no estén caducados y la ropa esté en buen estado.</p>
                 </div>
                 <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group hover:border-amber-400 transition-all">
-                    <div className="absolute -right-4 -top-4 text-9xl font-black text-slate-50 group-hover:text-amber-50">2</div>
+                    <div className="absolute -right-4 -top-4 text-9xl font-black text-slate-50 group-hover:text-amber-50 transition-colors">2</div>
                     <h3 className="text-xl font-bold text-slate-800 mb-2 relative z-10">Crea la Solicitud</h3>
                     <p className="text-slate-500 relative z-10">Usa los botones de "Contribuir" para avisar a los voluntarios de qué vas a donar.</p>
                 </div>
                 <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden group hover:border-amber-400 transition-all">
-                    <div className="absolute -right-4 -top-4 text-9xl font-black text-slate-50 group-hover:text-amber-50">3</div>
+                    <div className="absolute -right-4 -top-4 text-9xl font-black text-slate-50 group-hover:text-amber-50 transition-colors">3</div>
                     <h3 className="text-xl font-bold text-slate-800 mb-2 relative z-10">Entrega el Bulto</h3>
                     <p className="text-slate-500 relative z-10">Un voluntario pasará por tu casa o puedes llevarlo tú mismo a la sede.</p>
                 </div>

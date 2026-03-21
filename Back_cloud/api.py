@@ -83,6 +83,7 @@ class EventCreate(BaseModel):
     codigo_postal: str
     plazas_disponibles: int
     descripcion_detallada: str
+    id_creador: str = "N/A"
 
 # --- 4. SALVAVIDAS Y HELPERS ---
 def init_db():
@@ -536,19 +537,18 @@ def get_full_inventory():
 # -------------------------------------------------------
 # --- OBTENER HISTORIAL
 @app.get("/api/user/activity/{user_id}")
+@app.get("/api/user/activity/{user_id}")
 def get_user_activity(user_id: str):
-    """Recupera toda la actividad histórica y futura del usuario"""
+    """Recupera la actividad y calcula el estado de la pipeline (Tracking)"""
     try:
-        # 1. Recuperar inscripciones a eventos (Voluntariado)
         inscripciones = dynamodb.Table('Inscripciones_Voluntariado').scan().get('Items', [])
         mis_inscripciones = [i for i in inscripciones if i.get('id_voluntario') == user_id]
         
-        # 2. Recuperar eventos creados (Recogidas o Entregas)
-        # Nota: Asegúrate de que al crear el evento guardamos el 'id_usuario' como 'id_creador'
         todos_eventos = dynamodb.Table('Eventos').scan().get('Items', [])
+        
+        # Eventos que YO he creado (Mis donaciones o Mis solicitudes)
         mis_eventos_creados = [e for e in todos_eventos if e.get('id_creador') == user_id]
         
-        # 3. Cruzar datos para tener los títulos de los eventos en las inscripciones
         actividad_voluntario = []
         for ins in mis_inscripciones:
             evt = next((e for e in todos_eventos if e['id_evento'] == ins['id_evento']), None)
@@ -561,11 +561,21 @@ def get_user_activity(user_id: str):
                     "estado": ins.get('estado', 'Confirmado')
                 })
 
-        # 4. Clasificar mis solicitudes (Beneficiario) y mis donaciones (Donante)
         donaciones = []
         solicitudes = []
         for e in mis_eventos_creados:
-            item = {"id": e['id_evento'], "titulo": e['titulo'], "fecha": e['fecha'], "estado": "Pendiente"}
+            tiene_voluntario = any(ins.get('id_evento') == e['id_evento'] for ins in inscripciones)
+            estado_real_evento = e.get('estado', 'Activo') # Miramos si ya está completado en la BD
+
+            if estado_real_evento == 'Completado':
+                estado_pipeline = "Entregado" # 🟢 Paso 3
+            elif tiene_voluntario:
+                estado_pipeline = "En Camino" # 🟡 Paso 2
+            else:
+                estado_pipeline = "Pendiente" # 🔵 Paso 1
+            
+            item = {"id": e['id_evento'], "titulo": e['titulo'], "fecha": e['fecha'], "estado": estado_pipeline}
+            
             if "RECOGIDA" in e['titulo']: donaciones.append(item)
             if "ENTREGA" in e['titulo']: solicitudes.append(item)
 
@@ -596,3 +606,104 @@ async def cancel_activity(payload: dict = Body(...)):
         return {"status": "success", "message": "Cancelado correctamente"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/events/complete")
+def complete_event(payload: dict = Body(...)):
+    """El voluntario o admin marca la misión como terminada y notifica al creador"""
+    try:
+        provided_id = payload.get('id_evento')
+        
+        tabla_eventos = dynamodb.Table('Eventos')
+        tabla_inscripciones = dynamodb.Table('Inscripciones_Voluntariado')
+        
+        # 1. Intentar buscar si el ID es directamente un Evento
+        evento_res = tabla_eventos.get_item(Key={'id_evento': provided_id})
+        id_evento_real = provided_id
+        
+        # 2. Si no lo encuentra, ES EL VOLUNTARIO pulsando (viene con id_inscripcion)
+        if 'Item' not in evento_res:
+            inscripcion_res = tabla_inscripciones.get_item(Key={'id_inscripcion': provided_id})
+            if 'Item' not in inscripcion_res:
+                raise Exception("No se encontró ni el evento ni la inscripción en la base de datos.")
+            
+            # Sacamos el ID real del evento desde la inscripción del voluntario
+            id_evento_real = inscripcion_res['Item']['id_evento']
+            
+            # Actualizamos también la inscripción a 'Completado' para que el voluntario vea su tarea cerrada
+            tabla_inscripciones.update_item(
+                Key={'id_inscripcion': provided_id},
+                UpdateExpression="SET estado = :e",
+                ExpressionAttributeValues={':e': 'Completado'}
+            )
+            
+            # Volvemos a buscar el evento ya con el ID correcto
+            evento_res = tabla_eventos.get_item(Key={'id_evento': id_evento_real})
+            
+        evento = evento_res['Item']
+        id_creador = evento.get('id_creador')
+        titulo_evento = evento.get('titulo', 'tu donación')
+
+        # 3. Actualizamos el EVENTO GENERAL para que la barra de progreso del donante llegue al final
+        tabla_eventos.update_item(
+            Key={'id_evento': id_evento_real},
+            UpdateExpression="SET estado = :e",
+            ExpressionAttributeValues={':e': 'Completado'}
+        )
+
+        # 4. Buscar el email del creador (donante) y enviar el correo de agradecimiento
+        if id_creador and id_creador != "N/A":
+            tabla_usuarios = dynamodb.Table('Usuarios')
+            usuario_res = tabla_usuarios.get_item(Key={'id_usuario': id_creador})
+            
+            if 'Item' in usuario_res:
+                email_creador = usuario_res['Item'].get('email')
+                
+                if email_creador:
+                    print(f"📧 Enviando email de agradecimiento a: {email_creador}")
+                    
+                    msg = MIMEMultipart("alternative")
+                    msg['Subject'] = f"¡Misión Cumplida! Gracias por tu ayuda 💚"
+                    msg['From'] = "botlyaitgn@gmail.com"
+                    msg['To'] = email_creador
+                    
+                    html_content = f"""
+                    <!DOCTYPE html>
+                    <html>
+                    <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f5;">
+                        <div style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                            <div style="background-color: #10b981; padding: 40px 20px; text-align: center;">
+                                <h1 style="color: #ffffff; margin: 0; font-size: 28px; letter-spacing: -0.5px;">¡Entrega Completada!</h1>
+                            </div>
+                            <div style="padding: 40px 30px;">
+                                <p style="font-size: 16px; color: #475569; line-height: 1.6; margin-top: 0;">
+                                    Hola,<br><br>
+                                    Te escribimos para darte una gran noticia: tu paquete <strong>"{titulo_evento}"</strong> ha llegado a su destino final.
+                                </p>
+                                <div style="background-color: #ecfdf5; border-left: 4px solid #10b981; padding: 20px; border-radius: 8px; margin: 30px 0;">
+                                    <h3 style="margin: 0 0 10px 0; color: #047857; font-size: 18px;">Impacto Confirmado 🌟</h3>
+                                    <p style="margin: 5px 0; color: #334155; font-size: 15px;">
+                                        Tu solidaridad ya está marcando la diferencia. Gracias a personas como tú, hacemos de nuestra comunidad un lugar mucho mejor. ¡Mil gracias en nombre de todo el equipo!
+                                    </p>
+                                </div>
+                            </div>
+                            <div style="background-color: #f8fafc; padding: 20px; text-align: center; border-top: 1px solid #e2e8f0;">
+                                <p style="margin: 0; color: #94a3b8; font-size: 13px;">Comunidad Cáritas - Plataforma de Voluntariado Inteligente</p>
+                            </div>
+                        </div>
+                    </body>
+                    </html>
+                    """
+                    msg.attach(MIMEText(html_content, 'html', 'utf-8'))
+                    
+                    try:
+                        with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+                            server.login("botlyaitgn@gmail.com", "koaz hkib lyxm terx")
+                            server.send_message(msg)
+                    except Exception as e_mail:
+                        print(f"⚠️ Error al enviar el email: {e_mail}")
+
+        return {"status": "success"}
+        
+    except Exception as e:
+        print(f"❌ Error crítico en complete_event: {e}")
+        return {"status": "error", "message": str(e)}
