@@ -446,3 +446,17 @@ async def create_event(event_data: EventCreate):
     except Exception as e:
         print(f"❌ Error al crear evento: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ---------------------------------------------------------
+# --- OBTENER DATOS DE ITEMS -----
+
+@app.get("/api/inventory")
+def get_full_inventory():
+    """Devuelve todo el catálogo de objetos disponibles"""
+    try:
+        table = dynamodb.Table('Inventario_Objetos')
+        items = table.scan().get('Items', [])
+        return {"items": items}
+    except Exception as e:
+        return {"items": []}

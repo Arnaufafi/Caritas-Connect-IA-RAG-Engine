@@ -21,6 +21,7 @@ export default function DonorPanel() {
       cantidad: '',
       ciudad: '',
       direccion: '',
+      codigo_postal: '', // 👈 NUEVO INGREDIENTE
       fecha: '',
       horario: '',
       notas: ''
@@ -45,7 +46,12 @@ export default function DonorPanel() {
           const profileData = await profileRes.json();
           if (profileData.ciudad) {
               setDonorData(profileData);
-              setForm(prev => ({ ...prev, ciudad: profileData.ciudad }));
+              // Autocompletamos ciudad y código postal si existen en el perfil
+              setForm(prev => ({ 
+                ...prev, 
+                ciudad: profileData.ciudad,
+                codigo_postal: profileData.codigo_postal || '' 
+              }));
           }
       }
 
@@ -70,27 +76,37 @@ export default function DonorPanel() {
   const closeModal = () => {
       setIsModalOpen(false);
       setSelectedCampaign(null);
-      // No reseteamos la ciudad para comodidad del usuario
-      setForm(prev => ({ ...prev, tipo_producto: '', cantidad: '', direccion: '', fecha: '', horario: '', notas: '' }));
+      // Limpiamos los campos sensibles pero mantenemos la ubicación para comodidad
+      setForm(prev => ({ 
+        ...prev, 
+        tipo_producto: '', 
+        cantidad: '', 
+        direccion: '', 
+        fecha: '', 
+        horario: '', 
+        notas: '' 
+      }));
   };
 
   // --- FUNCIÓN MAESTRA: CREAR EVENTO DE RECOGIDA ---
   const handleCreateDonationEvent = async () => {
-      if (!form.tipo_producto || !form.direccion || !form.ciudad) {
-          alert("Por favor, rellena los campos obligatorios (Producto, Dirección y Ciudad).");
+      // 🛡️ VALIDACIÓN: El código postal ahora es obligatorio para el backend
+      if (!form.tipo_producto || !form.direccion || !form.ciudad || !form.codigo_postal) {
+          alert("Por favor, rellena los campos obligatorios (Producto, Dirección, Ciudad y Código Postal).");
           return;
       }
 
       setIsCreating(true);
 
-      // Creamos el título dinámico según si viene de una campaña o es genérico
       const tituloEvento = selectedCampaign 
         ? `📦 RECOGIDA: ${selectedCampaign.titulo}`
         : `📦 RECOGIDA: Donación de ${form.tipo_producto}`;
 
+      // El payload ahora coincide 100% con la clase EventCreate de Python
       const payload = {
           titulo: tituloEvento,
           ciudad: form.ciudad,
+          codigo_postal: form.codigo_postal, // 👈 ENVIADO AL CHEF
           fecha: form.fecha || "A convenir",
           horario: form.horario || "Todo el día",
           plazas_disponibles: 1,
@@ -105,10 +121,11 @@ export default function DonorPanel() {
           });
 
           if (res.ok) {
-              alert("¡Solicitud enviada! Aparecerá en el mapa de los voluntarios de tu ciudad inmediatamente.");
+              alert("¡Solicitud enviada! Aparecerá en el mapa de los voluntarios de tu zona inmediatamente.");
               closeModal();
           } else {
-              alert("Error al procesar la solicitud.");
+              const errorData = await res.json();
+              alert(`Error: ${errorData.detail || "No se pudo crear la misión"}`);
           }
       } catch (error) {
           alert("Error de conexión con el servidor.");
@@ -143,15 +160,20 @@ export default function DonorPanel() {
             <div className="space-y-4">
                 <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl flex gap-3 text-blue-800 text-sm italic">
                     <AlertCircle size={20} className="shrink-0"/>
-                    Al confirmar, un voluntario verá tu dirección en su panel privado para venir a por el bulto.
+                    Al confirmar, un voluntario verá tu aviso para pasar a recoger el bulto.
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                     <input placeholder="¿Qué donas?" value={form.tipo_producto} onChange={e => setForm({...form, tipo_producto: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all font-medium" />
-                    <input placeholder="Cantidad (ej: 2 cajas)" value={form.cantidad} onChange={e => setForm({...form, cantidad: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
+                    <input placeholder="Cantidad (ej: 2 bolsas)" value={form.cantidad} onChange={e => setForm({...form, cantidad: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
                 </div>
                 
-                <input placeholder="Ciudad (ej: Reus)" value={form.ciudad} onChange={e => setForm({...form, ciudad: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
+                <div className="grid grid-cols-2 gap-4">
+                    <input placeholder="Ciudad (ej: Reus)" value={form.ciudad} onChange={e => setForm({...form, ciudad: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
+                    {/* --- NUEVO CAMPO DE CÓDIGO POSTAL --- */}
+                    <input placeholder="Código Postal" value={form.codigo_postal} onChange={e => setForm({...form, codigo_postal: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
+                </div>
+
                 <input placeholder="Dirección completa de recogida" value={form.direccion} onChange={e => setForm({...form, direccion: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all" />
 
                 <div className="grid grid-cols-2 gap-4">
@@ -162,7 +184,7 @@ export default function DonorPanel() {
                 <textarea placeholder="Notas (portal, código, teléfono...)" value={form.notas} onChange={e => setForm({...form, notas: e.target.value})} className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-400 focus:ring-4 focus:ring-amber-50 outline-none transition-all h-20 resize-none" />
             </div>
 
-            <button onClick={handleCreateDonationEvent} disabled={isCreating} className="w-full mt-6 bg-slate-900 text-white py-4 rounded-2xl font-bold text-lg hover:bg-amber-500 transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+            <button onClick={handleCreateDonationEvent} disabled={isCreating} className="w-full mt-6 bg-slate-900 text-white py-4 rounded-2xl font-bold text-lg hover:bg-amber-500 transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-xl">
                 {isCreating ? <Loader2 className="animate-spin" /> : <Check />} Confirmar y Crear Misión
             </button>
           </div>

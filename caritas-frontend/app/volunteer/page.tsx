@@ -80,7 +80,13 @@ export default function VolunteerPanel() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [newEvent, setNewEvent] = useState({
-      titulo: '', ciudad: '', fecha: '', horario: '', plazas_disponibles: 10, descripcion_detallada: ''
+      titulo: '', 
+      ciudad: '', 
+      fecha: '', 
+      horario: '', 
+      codigo_postal: '',
+      plazas_disponibles: 10, 
+      descripcion_detallada: ''
   });
   
   const recognitionRef = useRef<any>(null);
@@ -298,7 +304,11 @@ export default function VolunteerPanel() {
           if (res.ok) {
               alert("¡Evento creado y enviado a la IA con éxito!");
               setIsCreateModalOpen(false);
-              setNewEvent({titulo: '', ciudad: '', fecha: '', horario: '', plazas_disponibles: 10, descripcion_detallada: ''});
+              setNewEvent({
+                    titulo: '', ciudad: '', fecha: '', horario: '', 
+                    codigo_postal: '', // Añadido
+                    plazas_disponibles: 10, descripcion_detallada: ''
+                });
               if (newEvent.ciudad.toLowerCase() === volData?.ciudad?.toLowerCase()) {
                   fetchLocalEvents(volData.ciudad);
               }
@@ -347,12 +357,21 @@ export default function VolunteerPanel() {
                 />
                 
                 <div className="grid grid-cols-2 gap-4">
-                    <input 
+                    <div className="grid grid-cols-2 gap-4">
+                     <input 
                         placeholder="Ciudad (ej. Reus)" 
                         value={newEvent.ciudad} 
                         onChange={e => setNewEvent({...newEvent, ciudad: e.target.value})} 
                         className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all" 
                     />
+                    {/* --- NUEVO CAMPO --- */}
+                    <input 
+                        placeholder="Código Postal" 
+                        value={newEvent.codigo_postal} 
+                        onChange={e => setNewEvent({...newEvent, codigo_postal: e.target.value})} 
+                        className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all" 
+                    />
+                    </div>
                     <input 
                         type="number" 
                         placeholder="Plazas" 
