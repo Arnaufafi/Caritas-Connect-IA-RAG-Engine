@@ -192,6 +192,36 @@ def search_volunteer_events(volunteer_id: str, req: SearchRequest):
         print(f"❌ Error en IA de Búsqueda: {e}")
         raise HTTPException(status_code=500, detail="Error en el motor de IA")
 
+# ---------------------------------------------------------
+# 8. ENDPOINTS DE MAPAS Y EVENTOS LOCALES
+# ---------------------------------------------------------
+
+@app.get("/api/sedes")
+def get_sedes():
+    """Recupera todas las sedes de Cáritas para pintar en el mapa"""
+    try:
+        table = dynamodb.Table('Sedes_Caritas')
+        items = table.scan().get('Items', [])
+        return {"sedes": items}
+    except Exception as e:
+        print(f"❌ Error al recuperar sedes: {e}")
+        return {"sedes": []}
+
+@app.get("/api/events/city/{ciudad}")
+def get_city_events(ciudad: str):
+    """Recupera hasta 5 eventos filtrados por la ciudad del usuario"""
+    try:
+        table = dynamodb.Table('Eventos')
+        items = table.scan().get('Items', [])
+        
+        # Filtramos por ciudad (ignorando mayúsculas/minúsculas)
+        eventos_ciudad = [item for item in items if item.get('ciudad', '').lower() == ciudad.lower()]
+        
+        return {"eventos": eventos_ciudad[:5]} # Devolvemos máximo 5
+    except Exception as e:
+        print(f"❌ Error al recuperar eventos por ciudad: {e}")
+        return {"eventos": []}
+
 # --- Ejecución ---
 if __name__ == "__main__":
     import uvicorn
