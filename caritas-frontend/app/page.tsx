@@ -35,7 +35,9 @@ export default function CáritasApp() {
       const data = await res.json();
       
       if (res.ok) {
+        const loggedUser = data.user || { id_usuario: data.id_usuario, email: formData.email, rol: data.user?.rol || ["Pendiente"] };
         setUser(data.user || { id_usuario: data.id_usuario, email: formData.email, rol: data.user?.rol || ["Pendiente"] });
+        localStorage.setItem('caritas_user', JSON.stringify(loggedUser));
         setView('dashboard');
       } else {
         alert(data.detail || "Error en la autenticación");
