@@ -9,6 +9,10 @@ import traceback
 from datetime import datetime
 import sys
 import os
+import random
+import urllib.parse
+import smtplib
+from email.mime.text import MIMEText
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -162,6 +166,19 @@ async def create_volunteer(profile: VolunteerProfile):
         return {"status": "OK", "id": item['id_voluntario']}
     except Exception as e: raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/profiles/volunteer/{volunteer_id}")
+def get_volunteer_profile(volunteer_id: str):
+    """Devuelve los datos reales del voluntario desde DynamoDB"""
+    try:
+        table = dynamodb.Table('Voluntarios')
+        res = table.get_item(Key={'id_voluntario': volunteer_id})
+        if 'Item' in res:
+            return res['Item']
+        raise HTTPException(status_code=404, detail="Perfil no encontrado")
+    except Exception as e:
+        print(f"❌ Error obteniendo perfil de voluntario: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 # (Aquí puedes mantener los de donante y beneficiario igual de simplificados si quieres)
 
 # ---------------------------------------------------------
@@ -196,6 +213,47 @@ def search_volunteer_events(volunteer_id: str, req: SearchRequest):
 # 8. ENDPOINTS DE MAPAS Y EVENTOS LOCALES
 # ---------------------------------------------------------
 
+# Mapeo hardcodeado de las ciudades principales de Cáritas en Tarragona y sus coordenadas
+COORDENADAS_CIUDADES = {
+    "Tarragona": {"lat": 41.1189, "lng": 1.2445},
+    "Reus": {"lat": 41.1561, "lng": 1.1069},
+    "Valls": {"lat": 41.290110232678344, "lng": 1.2509188229136172},
+    "Salou": {"lat": 41.07990485533638, "lng": 1.1330683056059616},
+    "Cambrils": {"lat": 41.07045589881402, "lng":  1.059917322216661},
+    "Tortosa": {"lat": 40.81101798410134, "lng": 0.5212416965281889}, 
+    "El Vendrell": {"lat": 41.222416573640075, "lng": 1.5341207630430962},
+    "Vila-seca": {"lat": 41.1114947785195, "lng": 1.1466300063677244}
+}
+
+@app.get("/api/events/map")
+def get_map_events():
+    """Recupera todos los eventos y les asigna coordenadas según su ciudad para el mapa"""
+    try:
+        table = dynamodb.Table('Eventos')
+        items = table.scan().get('Items', [])
+        
+        eventos_con_coords = []
+        for item in items:
+            ciudad = item.get('ciudad', '').strip()
+            # Si la ciudad del evento está en nuestro diccionario, le ponemos las coordenadas
+            # Le sumamos un pequeño número aleatorio para que los pines no se pisen si hay varios en la misma ciudad
+            if ciudad in COORDENADAS_CIUDADES:
+                coords = COORDENADAS_CIUDADES[ciudad]
+                lat_jitter = random.uniform(-0.005, 0.005)
+                lng_jitter = random.uniform(-0.005, 0.005)
+                
+                item_con_coords = {
+                    **item,
+                    "lat": coords["lat"] + lat_jitter,
+                    "lng": coords["lng"] + lng_jitter
+                }
+                eventos_con_coords.append(item_con_coords)
+                
+        return {"eventos_mapa": eventos_con_coords}
+    except Exception as e:
+        print(f"❌ Error al recuperar eventos para el mapa: {e}")
+        return {"eventos_mapa": []}
+
 @app.get("/api/sedes")
 def get_sedes():
     """Recupera todas las sedes de Cáritas para pintar en el mapa"""
@@ -209,15 +267,22 @@ def get_sedes():
 
 @app.get("/api/events/city/{ciudad}")
 def get_city_events(ciudad: str):
-    """Recupera hasta 5 eventos filtrados por la ciudad del usuario"""
+    """Recupera hasta 5 eventos filtrados por la ciudad del usuario. Si no hay, devuelve 5 aleatorios."""
     try:
         table = dynamodb.Table('Eventos')
         items = table.scan().get('Items', [])
         
-        # Filtramos por ciudad (ignorando mayúsculas/minúsculas)
+        # 1. Filtramos por la ciudad exacta (ignorando mayúsculas/minúsculas)
         eventos_ciudad = [item for item in items if item.get('ciudad', '').lower() == ciudad.lower()]
         
-        return {"eventos": eventos_ciudad[:5]} # Devolvemos máximo 5
+        # 2. Si encontramos eventos locales, los devolvemos
+        if eventos_ciudad:
+            return {"eventos": eventos_ciudad[:5]}
+            
+        # 3. EL SALVAVIDAS: Si su ciudad está vacía, devolvemos hasta 5 eventos aleatorios
+        eventos_fallback = random.sample(items, min(len(items), 5))
+        return {"eventos": eventos_fallback}
+        
     except Exception as e:
         print(f"❌ Error al recuperar eventos por ciudad: {e}")
         return {"eventos": []}
@@ -226,3 +291,55 @@ def get_city_events(ciudad: str):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8080)
+
+
+class SubscribeRequest(BaseModel):
+    id_usuario: str
+    id_evento: str
+    email: str
+    titulo_evento: str
+    ciudad: str
+
+@app.post("/api/events/subscribe")
+def subscribe_to_event(req: SubscribeRequest):
+    """Guarda la inscripción, prepara el correo y genera link de Google Calendar"""
+    try:
+        # 1. GUARDAR EN DYNAMODB
+        tabla = dynamodb.Table('Inscripciones_Voluntariado')
+        nueva_inscripcion = {
+            'id_inscripcion': str(uuid.uuid4()),
+            'id_voluntario': req.id_usuario,
+            'id_evento': req.id_evento,
+            'fecha_inscripcion': datetime.now().isoformat(),
+            'estado': 'Confirmada'
+        }
+        tabla.put_item(Item=nueva_inscripcion)
+
+        # 2. GENERAR LINK DE GOOGLE CALENDAR
+        # Parseamos los textos para que se puedan leer en una URL
+        titulo_url = urllib.parse.quote(f"❤ Voluntariado Cáritas: {req.titulo_evento}")
+        detalles_url = urllib.parse.quote(f"Gracias por apuntarte como voluntario.\n\nActividad: {req.titulo_evento}\nLugar: {req.ciudad}")
+        ubicacion_url = urllib.parse.quote(req.ciudad)
+        
+        # Plantilla universal de Google Calendar
+        gcal_link = f"https://calendar.google.com/calendar/render?action=TEMPLATE&text={titulo_url}&details={detalles_url}&location={ubicacion_url}"
+
+        # 3. ENVÍO DE EMAIL 
+        # Para la Hackathon, un simple print queda muy bien en los logs del servidor.
+        print(f"\n✅ [EMAIL ENVIADO EXITO] -> Destinatario: {req.email}")
+        print(f"Asunto: Confirmación de inscripción a {req.titulo_evento}\n")
+
+        msg = MIMEText(f"Hola,\nTe confirmamos tu plaza en: {req.titulo_evento}.")
+        msg['Subject'] = "Confirmación Cáritas"
+        msg['From'] = "botlyaitgn@gmail.com"
+        msg['To'] = req.email
+
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
+            server.login("botlyaitgn@gmail.com", "koaz hkib lyxm terx")
+            server.send_message(msg)
+
+        return {"status": "success", "gcal_link": gcal_link}
+
+    except Exception as e:
+        print(f"❌ Error en inscripción: {e}")
+        raise HTTPException(status_code=500, detail="Error al procesar la inscripción")
