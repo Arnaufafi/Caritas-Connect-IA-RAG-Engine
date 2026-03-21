@@ -88,11 +88,16 @@ export default function CáritasApp() {
 
   const handleCardClick = (roleId: 'volunteer' | 'donor' | 'beneficiary') => {
     const roleName = ROLE_NAMES[roleId];
-    // Comprobamos si el usuario YA tiene este rol guardado
+    
+    // Si ya tiene el rol guardado, le enviamos a su panel correspondiente
     if (user?.rol?.includes(roleName)) {
-        alert(`Accediendo al panel exclusivo de ${roleName}...\n\n(Aquí abriremos otra pestaña en el futuro)`);
-        // setView(`panel_${roleId}`); <-- Para cuando implementes la nueva pestaña
+        if (roleId === 'volunteer') {
+            window.location.href = '/volunteer'; // <-- ¡Magia! Nos lleva a la nueva página
+        } else {
+            alert(`Accediendo al panel exclusivo de ${roleName}... (Aún en construcción)`);
+        }
     } else {
+        // Si no tiene el rol, le abrimos el formulario para que lo complete
         setSelectedRole(roleId);
         setView('profile_form');
     }
