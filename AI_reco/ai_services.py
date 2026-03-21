@@ -33,8 +33,8 @@ def get_vector_from_os(index_name, doc_id):
         print(f"❌ Error al recuperar vector de {index_name}: {e}")
         return None
 
-def search_in_opensearch(vector, target_index, top_k=3):
-    """Busca los IDs más cercanos en un índice objetivo"""
+def search_in_opensearch(vector, target_index, top_k=5):
+    """Busca los IDs más cercanos en un índice objetivo. Ampliado a 5 para mayor variedad."""
     query = {
         "size": top_k,
         "query": {"knn": {"vector_field": {"vector": vector, "k": top_k}}}
@@ -85,7 +85,7 @@ def predict_volunteer_match(volunteer_id):
     vol_vector = get_vector_from_os('voluntarios_index', volunteer_id)
     if not vol_vector: return {"error": "Voluntario no encontrado"}
         
-    event_ids = search_in_opensearch(vol_vector, 'eventos_index')
+    event_ids = search_in_opensearch(vol_vector, 'eventos_index', top_k=5)
     if not event_ids: return {"error": "Sin eventos afines"}
         
     vol_data = dynamodb.Table('Voluntarios').get_item(Key={'id_voluntario': volunteer_id}).get('Item', {})
@@ -94,7 +94,8 @@ def predict_volunteer_match(volunteer_id):
     vol_name = vol_data.get('nombre', 'Amigo/a')
     
     system_prompt = f"""Eres el Responsable de Acogida de Cáritas. 
-    Justifica en SEGUNDA PERSONA por qué {vol_name} encaja en estos eventos basándote en sus habilidades y ubicación.
+    INSTRUCCIÓN CLAVE: Al buscar el encaje, compara exhaustivamente las habilidades del voluntario con el TÍTULO ('titulo' o 'nombre') de los eventos, no solo con la descripción.
+    Justifica en SEGUNDA PERSONA por qué {vol_name} encaja en estos eventos.
     Devuelve EXACTAMENTE este JSON:
     {{"eventos": [{{"id_evento": "ID", "titulo": "TÍTULO", "match_percentage": 95, "justification": "Hola {vol_name}..."}}]}}"""
     
@@ -105,14 +106,15 @@ def predict_donor_campaign_match(donor_id):
     donor_vector = get_vector_from_os('donantes_index', donor_id)
     if not donor_vector: return {"error": "Donante no encontrado"}
         
-    camp_ids = search_in_opensearch(donor_vector, 'campanas_index')
+    camp_ids = search_in_opensearch(donor_vector, 'campanas_index', top_k=5)
     if not camp_ids: return {"error": "Sin campañas afines"}
         
     donor_data = dynamodb.Table('Donantes').get_item(Key={'id_donante': donor_id}).get('Item', {})
     camps_data = get_items_from_dynamo('Campanas_Donacion', 'id_campana', camp_ids)
     
     system_prompt = """Eres el Responsable de Relaciones Institucionales de Cáritas.
-    Agradece la donación y justifica en SEGUNDA PERSONA por qué sus productos encajan perfectamente en la campaña.
+    INSTRUCCIÓN CLAVE: Compara las preferencias del donante directamente con el TÍTULO ('titulo') de las campañas, además de la descripción.
+    Agradece la donación y justifica en SEGUNDA PERSONA por qué sus productos encajan.
     Devuelve EXACTAMENTE este JSON:
     {"campanas": [{"id_campana": "ID", "titulo": "TÍTULO", "match_percentage": 98, "justification": "Hola, en nombre de Cáritas..."}]}"""
     
@@ -123,13 +125,14 @@ def predict_beneficiary_objects(beneficiary_id):
     ben_vector = get_vector_from_os('beneficiarios_index', beneficiary_id)
     if not ben_vector: return {"error": "Beneficiario no encontrado"}
         
-    obj_ids = search_in_opensearch(ben_vector, 'objetos_index', top_k=2) # Top 2 objetos urgentes
+    obj_ids = search_in_opensearch(ben_vector, 'objetos_index', top_k=3)
     if not obj_ids: return {"error": "Sin objetos afines en almacén"}
         
     ben_data = dynamodb.Table('Beneficiarios').get_item(Key={'id_beneficiario': beneficiary_id}).get('Item', {})
     objs_data = get_items_from_dynamo('Inventario_Objetos', 'id_objeto', obj_ids)
     
     system_prompt = """Eres un Trabajador Social de Cáritas. Analiza la Ficha Social y asigna objetos del almacén.
+    INSTRUCCIÓN CLAVE: Asigna los objetos buscando coincidencias exactas entre las necesidades de la ficha y el NOMBRE de los objetos del almacén.
     Justifica la entrega con extrema empatía, respeto y en SEGUNDA PERSONA.
     Devuelve EXACTAMENTE este JSON:
     {"recursos_asignados": {"objetos": [{"id_objeto": "ID", "nombre": "NOMBRE", "justification": "Dada tu situación actual..."}]}}"""
@@ -141,13 +144,14 @@ def predict_beneficiary_events(beneficiary_id):
     ben_vector = get_vector_from_os('beneficiarios_index', beneficiary_id)
     if not ben_vector: return {"error": "Beneficiario no encontrado"}
         
-    event_ids = search_in_opensearch(ben_vector, 'eventos_index', top_k=2)
+    event_ids = search_in_opensearch(ben_vector, 'eventos_index', top_k=3)
     if not event_ids: return {"error": "Sin eventos afines"}
         
     ben_data = dynamodb.Table('Beneficiarios').get_item(Key={'id_beneficiario': beneficiary_id}).get('Item', {})
     events_data = get_items_from_dynamo('Eventos', 'id_evento', event_ids)
     
     system_prompt = """Eres un Trabajador Social de Cáritas. Recomienda asistencia a servicios o talleres según su Ficha Social.
+    INSTRUCCIÓN CLAVE: Busca coincidencias de palabras clave entre la ficha y el TÍTULO de los eventos o servicios.
     Invítale con extrema empatía y dignidad en SEGUNDA PERSONA.
     Devuelve EXACTAMENTE este JSON:
     {"recursos_asignados": {"eventos": [{"id_evento": "ID", "titulo": "TÍTULO", "justification": "Te invitamos a hacer uso de..."}]}}"""
@@ -166,31 +170,45 @@ from datetime import datetime
 def obtener_recomendaciones(texto_transcrito, id_usuario):
     """
     Flujo 1 (Asíncrono / Worker):
-    Cruza lo que el usuario ha dicho por voz con su perfil vectorial y los eventos disponibles.
+    Cruza lo que el usuario ha dicho por voz/texto con su perfil vectorial y los eventos disponibles.
+    Devuelve 3 recomendaciones detalladas con justificación.
     """
-    # 1. Recuperamos el contexto del usuario (Vector + Datos Dynamo)
+    # 1. Recuperamos el contexto del usuario
     vol_vector = get_vector_from_os('voluntarios_index', id_usuario)
     vol_data = dynamodb.Table('Voluntarios').get_item(Key={'id_voluntario': id_usuario}).get('Item', {})
     
-    # 2. Buscamos en OpenSearch los eventos más afines a su perfil base
+    # 2. Hacemos la red más amplia (10 en lugar de 5) para que la IA tenga más opciones donde buscar el título exacto
     if vol_vector:
-        event_ids = search_in_opensearch(vol_vector, 'eventos_index', top_k=5)
+        event_ids = search_in_opensearch(vol_vector, 'eventos_index', top_k=10)
         events_data = get_items_from_dynamo('Eventos', 'id_evento', event_ids)
     else:
-        # Fallback de seguridad si el usuario es nuevo y no tiene vector aún
-        events_data = dynamodb.Table('Eventos').scan(Limit=5).get('Items', [])
+        events_data = dynamodb.Table('Eventos').scan(Limit=10).get('Items', [])
 
-    # 3. Prompt adaptado al contrato exacto de vuestra API
-    system_prompt = """Eres el motor de recomendaciones de Cáritas.
-    El usuario ha enviado una nota de voz. Analiza la transcripción, compárala con su perfil y los eventos disponibles, y escoge las mejores opciones.
+    # 3. Prompt super-vitaminado para Groq
+    system_prompt = """Eres el motor de recomendaciones avanzado de Cáritas.
+    El usuario ha enviado una petición específica. Analiza el texto, compáralo con su perfil y el catálogo de eventos.
+    
+    REGLAS ESTRICTAS DE BÚSQUEDA:
+    1. MATCH DIRECTO: Es obligatorio que busques las palabras clave de la petición del usuario y las compares directamente con el TÍTULO ('titulo' o 'nombre') de las actividades disponibles, no te limites a buscar solo en la descripción.
+    2. Selecciona EXACTAMENTE las 3 opciones que mejor encajen (o todas si hay menos de 3).
+    3. Extrae toda la información disponible del evento (título, descripción, fecha, horario).
+    4. Redacta una 'justification' en SEGUNDA PERSONA, siendo empático, explicando por qué este evento concreto encaja perfectamente con lo que acaba de pedir.
+    
     Devuelve EXACTAMENTE este JSON respetando los nombres de las claves:
     {
       "recomendaciones": [
-        { "id_actividad": "ID_AQUI", "nombre": "TITULO_AQUI", "horario": "Por definir" }
+        { 
+          "id_actividad": "ID_DEL_EVENTO", 
+          "nombre": "TITULO_DEL_EVENTO", 
+          "descripcion_detallada": "Descripción extraída de los datos",
+          "fecha": "Fecha del evento si existe",
+          "horario": "Horario si existe, o 'A convenir'", 
+          "justification": "Hola, como mencionaste que tienes furgoneta, este evento..." 
+        }
       ]
     }"""
     
-    user_prompt = f"VOZ DEL USUARIO: '{texto_transcrito}'\nPERFIL: {vol_data}\nEVENTOS DISPONIBLES: {events_data}"
+    user_prompt = f"PETICIÓN DEL USUARIO: '{texto_transcrito}'\nPERFIL DEL VOLUNTARIO: {vol_data}\nEVENTOS DISPONIBLES: {events_data}"
     
     return call_groq_json(system_prompt, user_prompt)
 
@@ -202,7 +220,7 @@ def obtener_decision(texto_transcrito):
     system_prompt = """Eres un clasificador de intenciones.
     El usuario está respondiendo a unas recomendaciones de voluntariado mediante voz.
     Determina si su intención es INSCRIBIRSE a una de las opciones o CANCELAR.
-    Si se inscribe, extrae el nombre de la actividad que menciona.
+    Si se inscribe, extrae el nombre o TÍTULO EXACTO de la actividad que menciona.
     Devuelve EXACTAMENTE este formato JSON (si cancela, "evento" debe ser null):
     {
       "decision": "inscribirse", 
@@ -211,7 +229,6 @@ def obtener_decision(texto_transcrito):
     
     user_prompt = f"TRANSCRIPCIÓN DE VOZ: '{texto_transcrito}'"
     
-    # Aquí podríamos hacer un pre-procesado del JSON para asegurar que null sea válido en Python si Groq devuelve un string "null"
     return call_groq_json(system_prompt, user_prompt)
 
 def actualizar_evento(id_usuario, id_evento):
@@ -221,7 +238,6 @@ def actualizar_evento(id_usuario, id_evento):
     try:
         tabla_inscripciones = dynamodb.Table('Inscripciones_Voluntariado')
         
-        # Generamos un registro único de inscripción
         nueva_inscripcion = {
             'id_inscripcion': str(uuid.uuid4()),
             'id_voluntario': id_usuario,
