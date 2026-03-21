@@ -91,16 +91,33 @@ def predict_volunteer_match(volunteer_id):
     vol_data = dynamodb.Table('Voluntarios').get_item(Key={'id_voluntario': volunteer_id}).get('Item', {})
     events_data = get_items_from_dynamo('Eventos', 'id_evento', event_ids)
     
+    # 🧠 EXTRACCIÓN DE CONTEXTO DURO PARA LA IA
     vol_name = vol_data.get('nombre', 'Amigo/a')
+    vol_city = vol_data.get('ciudad', 'tu zona')
+    vol_age = vol_data.get('edad', 'tu edad')
     
-    system_prompt = f"""Eres el Responsable de Acogida de Cáritas. 
-    INSTRUCCIÓN CLAVE: Al buscar el encaje, compara exhaustivamente las habilidades del voluntario con el TÍTULO ('titulo' o 'nombre') de los eventos, no solo con la descripción.
-    Justifica en SEGUNDA PERSONA por qué {vol_name} encaja en estos eventos.
-    Devuelve EXACTAMENTE este JSON:
-    {{"eventos": [{{"id_evento": "ID", "titulo": "TÍTULO", "match_percentage": 95, "justification": "Hola {vol_name}..."}}]}}
-    2. NO uses emojis (nada de 📦, ❤️, etc) ni caracteres especiales en ningún campo."""
+    system_prompt = f"""Eres el Coordinador de Voluntariado MÁS motivador y empático de Cáritas.
+    ATENCIÓN: Los eventos que te paso YA HAN SIDO FILTRADOS como los mejores matemáticamente para el voluntario.
+    TU MISIÓN: Encontrar el "Ángulo Positivo" y convencer a {vol_name} de por qué es IDEAL para estas misiones.
     
+    REGLAS DE ORO:
+    1. PROHIBIDO EL PESIMISMO: Nunca digas "No se ajusta" o "No encaja". En el voluntariado, la actitud cuenta más que los requisitos exactos.
+    2. BUSCA CONEXIONES LATERALES: Si el evento pide universitarios pero él tiene {vol_age} años, dile que por su edad joven encajará genial. Si el evento es en {vol_city}, dile que por proximidad es perfecto. Si no hay match obvio, valora sus "ganas de ayudar".
+    3. PUNTUACIÓN ALTA: El 'match_percentage' DEBE estar siempre entre 60 y 99. NUNCA des un 0%. Son los top resultados del algoritmo.
+    4. JUSTIFICACIÓN EMPÁTICA: Habla en SEGUNDA PERSONA ("Hola {vol_name}, este evento te pilla genial porque...").
+    5. FORMATO ESTRICTO: Responde SOLO con un JSON válido. CERO emojis (nada de símbolos, caras, corazones) y CERO caracteres extraños.
 
+    Devuelve EXACTAMENTE este JSON:
+    {{
+      "eventos": [
+        {{
+          "id_evento": "ID",
+          "titulo": "TITULO",
+          "match_percentage": "Tu porcentaje de match aquí",
+          "justification": "¡Hola {vol_name}! Al vivir en {vol_city} y tener {vol_age} años, tienes el perfil ideal para ayudarnos en esto porque..."
+        }}
+      ]
+    }}"""
     
     user_prompt = f"VOLUNTARIO: {vol_data}\nEVENTOS: {events_data}"
     return call_groq_json(system_prompt, user_prompt)
@@ -172,61 +189,64 @@ from datetime import datetime
 
 def obtener_recomendaciones(texto_transcrito, id_usuario):
     """
-    Flujo 1: Cruza lo que el usuario ha dicho por voz/texto con su perfil real.
+    Flujo 1 (RAG Avanzado): Cruza petición, perfil, edad y ubicación para dar la mejor respuesta o pedir clarificación.
     """
-    # 1. Recuperamos el contexto REAL del usuario de la base de datos
-    vol_vector = get_vector_from_os('voluntarios_index', id_usuario)
+    # 1. Recuperamos el perfil COMPLETO del usuario
     vol_data = dynamodb.Table('Voluntarios').get_item(Key={'id_voluntario': id_usuario}).get('Item', {})
     
-    if vol_vector:
+    ciudad_usuario = vol_data.get('ciudad', 'Desconocida')
+    edad_usuario = vol_data.get('edad', 18)
+    habilidades = vol_data.get('descripcion_habilidades', 'Ninguna especificada')
+    nombre_usuario = vol_data.get('nombre', 'Amigo')
+
+    try:
+        from api import model_embed
+        query_enriquecida = f"{texto_transcrito}. Evento en {ciudad_usuario}"
+        search_vector = model_embed.encode([query_enriquecida])[0].tolist()
+        event_ids = search_in_opensearch(search_vector, 'eventos_index', top_k=10)
+    except:
+        # Fallback si no puedes vectorizar en este archivo
+        vol_vector = get_vector_from_os('voluntarios_index', id_usuario)
         event_ids = search_in_opensearch(vol_vector, 'eventos_index', top_k=10)
+
+    # Obtenemos los eventos candidatos
+    if event_ids:
         events_data = get_items_from_dynamo('Eventos', 'id_evento', event_ids)
     else:
         events_data = dynamodb.Table('Eventos').scan(Limit=10).get('Items', [])
 
-    system_prompt = """Eres el motor de recomendaciones avanzado de Cáritas.
-    El usuario ha enviado una petición específica. Analiza el texto, compáralo con su PERFIL y el catálogo de eventos.
-    
-    REGLAS ESTRICTAS DE BÚSQUEDA Y RESPUESTA:
-    1. MATCH DIRECTO: Busca las palabras clave de la petición y compáralas con el TÍTULO ('titulo' o 'nombre') de los eventos.
-    2. Selecciona EXACTAMENTE las 3 opciones que mejor encajen.
-    3. CERO ALUCINACIONES: Basa tu 'justification' ÚNICAMENTE en el campo 'descripcion_habilidades' del PERFIL DEL VOLUNTARIO. Si no dice que tiene vehículo, NO menciones vehículos. Usa solo lo que sabes de él.
-    
-    Devuelve EXACTAMENTE este JSON:
-    {
-      "recomendaciones": [
-        { 
-          "id_actividad": "ID_DEL_EVENTO", 
-          "nombre": "TITULO_DEL_EVENTO", 
-          "descripcion_detallada": "Descripción del evento",
-          "fecha": "Fecha del evento",
-          "horario": "Horario o 'A convenir'", 
-          "justification": "Hola, según tu perfil donde mencionas [Habilidad Real], este evento encaja porque..." 
-        }
-      ]
-    }"""
-    
-    user_prompt = f"PETICIÓN DEL USUARIO: '{texto_transcrito}'\nPERFIL DEL VOLUNTARIO: {vol_data}\nEVENTOS DISPONIBLES: {events_data}"
-    
-    return call_groq_json(system_prompt, user_prompt)
+    # 3. PROMPT GOURMET CON CONTEXTO ESTRICTO Y CLARIFICACIÓN
+    system_prompt = f"""Eres el sistema RAG avanzado de Cáritas. Analiza la petición del usuario frente a los eventos.
 
-def obtener_decision(texto_transcrito):
-    """
-    Flujo 2 (Síncrono):
-    Analiza la respuesta de voz del usuario para saber si acepta o cancela.
-    """
-    system_prompt = """Eres un clasificador de intenciones.
-    El usuario está respondiendo a unas recomendaciones de voluntariado mediante voz.
-    Determina si su intención es INSCRIBIRSE a una de las opciones o CANCELAR.
-    Si se inscribe, extrae el nombre o TÍTULO EXACTO de la actividad que menciona.
-    Devuelve EXACTAMENTE este formato JSON (si cancela, "evento" debe ser null):
-    {
-      "decision": "inscribirse", 
-      "evento": { "id_evento": "extraer_si_es_posible", "nombre": "nombre_actividad" }
-    }"""
+    CONTEXTO DEL USUARIO:
+    - Nombre: {nombre_usuario}
+    - Edad: {edad_usuario} años (CRÍTICO: No asignes tareas de conducción o maquinaria pesada si es menor de 18).
+    - Ubicación: {ciudad_usuario} (Prioriza SIEMPRE eventos en su misma ciudad).
+    - Habilidades base: {habilidades}.
+
+    REGLAS DE ANÁLISIS:
+    1. Si el 'TEXTO DEL USUARIO' es ambiguo o muy corto (menos de 4 palabras) como "quiero ayudar" o "hola", NO RECOMIENDES NADA. Cambia "requiere_clarificacion" a true y formula una "pregunta_clarificacion" amable preguntando qué tipo de ayuda prefiere o si tiene vehículo.
+    2. Si la petición es clara, selecciona un máximo de 3 eventos que mejor hagan match con su petición y su ciudad.
+    3. Justifica por qué encaja basándote en su texto Y en sus habilidades base.
+
+    Devuelve EXACTAMENTE este formato JSON:
+    {{
+      "requiere_clarificacion": false,
+      "pregunta_clarificacion": "¿Qué tipo de actividad buscas hoy? ¿Tienes vehículo propio?",
+      "recomendaciones": [
+        {{ 
+          "id_actividad": "ID", 
+          "nombre": "TITULO", 
+          "descripcion_detallada": "Desc",
+          "fecha": "Fecha",
+          "horario": "Horario", 
+          "justification": "Hola {nombre_usuario}, al estar en {ciudad_usuario} y tener [habilidad], esta actividad te viene perfecta para hoy." 
+        }}
+      ]
+    }}"""
     
-    user_prompt = f"TRANSCRIPCIÓN DE VOZ: '{texto_transcrito}'"
-     
+    user_prompt = f"TEXTO DEL USUARIO: '{texto_transcrito}'\n\nEVENTOS DISPONIBLES: {events_data}"
+    
     return call_groq_json(system_prompt, user_prompt)
 
 def actualizar_evento(id_usuario, id_evento):
