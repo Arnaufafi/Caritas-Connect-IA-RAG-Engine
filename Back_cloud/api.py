@@ -460,3 +460,49 @@ def get_full_inventory():
         return {"items": items}
     except Exception as e:
         return {"items": []}
+
+
+# -------------------------------------------------------
+# --- OBTENER HISTORIAL
+@app.get("/api/user/activity/{user_id}")
+def get_user_activity(user_id: str):
+    """Recupera toda la actividad histórica y futura del usuario"""
+    try:
+        # 1. Recuperar inscripciones a eventos (Voluntariado)
+        inscripciones = dynamodb.Table('Inscripciones_Voluntariado').scan().get('Items', [])
+        mis_inscripciones = [i for i in inscripciones if i.get('id_voluntario') == user_id]
+        
+        # 2. Recuperar eventos creados (Recogidas o Entregas)
+        # Nota: Asegúrate de que al crear el evento guardamos el 'id_usuario' como 'id_creador'
+        todos_eventos = dynamodb.Table('Eventos').scan().get('Items', [])
+        mis_eventos_creados = [e for e in todos_eventos if e.get('id_creador') == user_id]
+        
+        # 3. Cruzar datos para tener los títulos de los eventos en las inscripciones
+        actividad_voluntario = []
+        for ins in mis_inscripciones:
+            evt = next((e for e in todos_eventos if e['id_evento'] == ins['id_evento']), None)
+            if evt:
+                actividad_voluntario.append({
+                    "id": ins['id_inscripcion'],
+                    "titulo": evt['titulo'],
+                    "fecha": evt['fecha'],
+                    "tipo": "voluntariado",
+                    "estado": ins.get('estado', 'Confirmado')
+                })
+
+        # 4. Clasificar mis solicitudes (Beneficiario) y mis donaciones (Donante)
+        donaciones = []
+        solicitudes = []
+        for e in mis_eventos_creados:
+            item = {"id": e['id_evento'], "titulo": e['titulo'], "fecha": e['fecha'], "estado": "Pendiente"}
+            if "RECOGIDA" in e['titulo']: donaciones.append(item)
+            if "ENTREGA" in e['titulo']: solicitudes.append(item)
+
+        return {
+            "voluntariado": actividad_voluntario,
+            "donaciones": donaciones,
+            "solicitudes": solicitudes
+        }
+    except Exception as e:
+        print(f"Error actividad: {e}")
+        return {"voluntariado": [], "donaciones": [], "solicitudes": []}
