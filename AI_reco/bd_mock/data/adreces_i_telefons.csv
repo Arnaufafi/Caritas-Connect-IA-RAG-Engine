@@ -1,17 +1,13 @@
-"","","","","",""
-"","","","","",""
-"CÀRITAS","ADREÇA","C.POSTAL","POBLACIÓ","ADREÇA ELECTRÒNICA  DOMINI CDT","HORARI D'ATENCIÓ"
-"ALT CAMP","","","","",""
-"ALCOVER","C/del Rec, 27","43460","ALCOVER","caritasalcover@caritasdtarragona.cat","Dijous de 16: -18:30(a demanda)"
-"VALLS/CI ","Baixada del Portal nou, 1","43800","VALLS","caritasvalls@caritasdtarragona.cat","Dilluns i dimecres 16h a 19h"
-"VILA-RODONA","C/de la Font, 2","43812","VILA-RODONA","caritasvilarodona@caritasdtarragona.cat","2n i 3r dijous de cada mes a 16:30"
-"BAIX  CAMP","","","","",""
-"ALEIXAR","Pl. de la Vila, s/n (Abadia)","43381","ALEIXAR","caritasaleixar@caritasdtarragona.cat","a demanda"
-"ALFORJA","Plaça de l'Esglèsia, 1","43365","ALFORJA","caritasalforja@caritasdtarragona.cat","Dilluns Quinzenal  de 16h a 17h"
-"BORGES DEL CAMP","Plaça de l'Esglèsia, 2","43350","LES BORGES DEL CAMP","caritaslesborges@caritasdtarragona.cat","SDA 1º dimecres c/mes. 10-13h "
-"BOTARELL","Pujada del Castell, 6","43772","BOTARELL","cpbotarell@caritasdtarragona.cat","entrega de aliment cada 15 dies (Dijous de 18-19:30h)_(Divendres de 17:00 a 18:00)"
-"CAMBRILS - SANT PERE","C/ Lepant,2","43850","CAMBRILS","spere.cambrils@caritasdtarragona.cat","(SDA)Dilluns/dimarts 10 a 13h"
-"CAMBRILS - SANTA MARIA","C/ Cardenal Vidal i Barraquer, 20","43850","CAMBRILS","stamaria.cambrils@caritasdtarragona.cat","(SDA) dilluns 9:30 a 12:30"
+"CÀRITAS","ADREÇA","C.POSTAL","POBLACIÓ","ADREÇA ELECTRÒNICA  DOMINI CDT","HORARI D'ATENCIÓ","LATITUD","LONGITUD"
+"ALCOVER","C/del Rec, 27","43460","ALCOVER","caritasalcover@caritasdtarragona.cat","Dijous de 16: -18:30(a demanda)",41.26271746617413, 1.1690800921284357
+"VALLS/CI ","Baixada del Portal nou, 1","43800","VALLS","caritasvalls@caritasdtarragona.cat","Dilluns i dimecres 16h a 19h",41.28302899288255, 1.2450087104020104
+"VILA-RODONA","C/de la Font, 2","43812","VILA-RODONA","caritasvilarodona@caritasdtarragona.cat","2n i 3r dijous de cada mes a 16:30",41.31123467964608, 1.3578023784233624
+"ALEIXAR","Pl. de la Vila, s/n (Abadia)","43381","ALEIXAR","caritasaleixar@caritasdtarragona.cat","a demanda",41.17541455822706, 1.3263530282462743
+"ALFORJA","Plaça de l'Esglèsia, 1","43365","ALFORJA","caritasalforja@caritasdtarragona.cat","Dilluns Quinzenal  de 16h a 17h",41.2104053028957, 0.9745578213564965
+"BORGES DEL CAMP","Plaça de l'Esglèsia, 2","43350","LES BORGES DEL CAMP","caritaslesborges@caritasdtarragona.cat","SDA 1º dimecres c/mes. 10-13h ",41.172120235553834, 1.0194910334429206
+"BOTARELL","Pujada del Castell, 6","43772","BOTARELL","cpbotarell@caritasdtarragona.cat","entrega de aliment cada 15 dies (Dijous de 18-19:30h)_(Divendres de 17:00 a 18:00)",41.13650106128915, 0.9889001776428846
+"CAMBRILS - SANT PERE","C/ Lepant,2","43850","CAMBRILS","spere.cambrils@caritasdtarragona.cat","(SDA)Dilluns/dimarts 10 a 13h",41.06631822541355, 1.0600329489546692
+"CAMBRILS - SANTA MARIA","C/ Cardenal Vidal i Barraquer, 20","43850","CAMBRILS","stamaria.cambrils@caritasdtarragona.cat","(SDA) dilluns 9:30 a 12:30",41.07459058385966, 1.05225674321249
 "MASPUJOLS","C/ De l'Esglèsia, 9-11","43382","MASPUJOLS","caritasmaspujols@caritasdtarragona.cat","(SDA)1 Dimarts c/ mes 09:30h i urgencies"
 "MONTBRIÓ DEL CAMP","Plaça Sant Antoni,1","43340","MONTBRIÓ DEL CAMP","caritasmontbrio@caritasdtarragona.cat","(SDA)1mes/dijous tarda"
 "MONT-ROIG DEL CAMP","Plaça Mossèn Gaietà Ivern, s/n","43300","MONT-ROIG DEL CAMP","caritasmontroig@caritasdtarragona.cat","(SDA) 1mes/2grup mati( dimecres-dijous 1º- 3º) 10-12h"
@@ -20,7 +16,6 @@
 "SELVA DEL CAMP (LA)","Raval Sant Pau, 19","43470","LA SELVA DEL CAMP","caritaslaselva@caritasdtarragona.cat","(SDA) Dimecres 2/4 de 9 a 2/4 de 10 del vespre"
 "VILANOVA D'ESCORNALBOU ","C/Major, 9","43311","VILANOVA D'ESCORNALBOU ","caritasvilanova@caritasdtarragona.cat","(SDA)1mes/dilluns 18-20h"
 "VINYOLS I ELS ARCS","C/Del Centre, 30","43391","VINYOLS I ELS ARCS ","caritasvinyols@caritasdtarragona.cat","(SDA) 1mes/ dimecres 15:30h-19h"
-"BAIX PENEDÈS","","","","cabp@caritasdtarragona.cat",""
 "ALBINYANA","","43718","ALBINYANA","cpalbinyana@caritasdtarragona.cat","dissabte matí alterns(Dissabte)"
 "ARBOÇ (L')","C/ Jussà, 3","73720","L'ARBOÇ ","caritasarboc@caritasdtarragona.cat","Dimecres d'10h a 13h i 16h a 20h"
 "BELLVEI ","Av. de la Creu, 1","43719","BELLVEI ","cpbellvei@caritasdtarragona.cat","1º dill.c/mes i 1ºdiv c/mes 09h a 11h."
@@ -29,12 +24,10 @@
 "LLORENÇ DEL PENEDÈS ","C/ Vidal i Barraquer,1","43712","LLORENÇ DEL PENEDÈS ","cpllpenedes@caritasdtarragona.cat","3º dijous mes 16h00"
 "SANT JAUME DELS DOMENYS","Pl. Andreu Marcé, 2","43713","SANT JAUME DELS DOMENYS","caritassantjaume@caritasdtarragona.cat","1º dijous mes de 16/18h"
 "VENDRELL (EL)","C/ De la Pau, 2","43700","EL VENDRELL","caritasvendrell@caritasdtarragona.cat","De dilluns a divendres de 10h a 13h"
-"CONCA DE BARBERÀ","","","","",""
 "ESPLUGA DE FRANCOLÍ","Plaça de l'Església, 15","43440","L'ESPLUGA DE FRANCOLÍ ","cplespluga@caritasdtarragona.cat","(Acoll.3dill. 10/12)(SDA Ultim.dime.15/17)(FILI dij.mati-tard / div.mati."
 "MONTBLANC","Plaça Santa Maria, 2","43400","MONTBLANC","cpmontblanc@caritasdtarragona.cat","(Acoll. ultim dill. 10/12) (SDA ultim 16/18h)(Filigr. dijous. mati/tarda/div.mati dimecres de 10 a 12h"
 "STA.COLOMA DE QUERALT","Raval del Capellans, 35","43420","STA.COLOMA DE QUERALT","caritasscoloma@caritasdtarragona.cat","Acoll. Tercer dimecres 10/12 SDA ultim dij mes 16/18h"
 "VIMBODI","C/ de l'Església, 17","43430","VIMBODI","caritasvimbodi@caritasdtarragona.cat","DEPEND DE CP MONTBLANC(ultim dimecres de mes)"
-"PRIORAT","","","","",""
 "FALSET/CAP","C/ De l'Era, 1","43730","FALSET","caritasfalset@caritasdtarragona.cat","Acog 2º i 4º dij tarda/SDA 2ºi4º tarda/Filigr dij matii i tarda. Dijous Quincenal"
 "REUS - CIR","C/Puríssima Concepció, 11","43201","REUS","cir@caritasdtarragona.cat",""
 "CENTRE PASTORAL BARRI GAUDÍ - REUS","","","","centrepastoral.reus@caritasdtarragona.cat",""
@@ -60,15 +53,12 @@
 "SANTÍSSIMA TRINITAT - TGN","C/Natzaret, 14, Baixos","43003","TARRAGONA","strinitat.tgn@caritasdtarragona.cat","Dimarts d' 10h a 11h.(SDA dimecres 17:30 a 20h."
 "STA MARIA - BONAVISTA - TGN","C/ Nou 22","43006","TARRAGONA","caritasbonavista@caritasdtarragona.cat","Lunes y jueves de 18:30 a 19:30"
 "TARRAGONA - SD","C/ d'Armanyà, 16","43004","TARRAGONA","caritas@caritasdtarragona.cat","Dilluns a divendres de 9:00 a 14:00 i dilluns de 16:00 a 18:00h"
-"TARRAGONES LLEVANT","","","","",""
 "ALTAFULLA ","C/ Mainada, 2, 1r","43893","ALTAFULLA ","cpaltafulla@caritasdtarragona.cat","Dimarts d' 18h a 20h. SDA 1 Dimarts i Divendres d'c/ mes d' 9h a 13h."
 "CREIXELL ","C/ Esglèsia, 25 ","43839","EL CREIXELL ","cpcreixell@caritasdtarragona.cat","Dimarts matí 9:30h a 13H de 18h a 20h"
 "TORREDEMBARRA","C/Camp Vell, 14","43830","TORREDEMBARRA","caritastorredembarra@caritasdtarragona.cat","D' dilluns a divendres d' 10h. a 12h."
-"TARRAGONES PONENT","","","","",""
 "CANONJA (LA)","C/ Bisbe Borràs, 6","43110","LA CANONJA ","cplacanonja@caritasdtarragona.cat","Divendres cada 15 dies de 9:30 a 12h"
 "CONSTANTÍ ","C/ Major, 26","43120","CONSTANTÍ ","caritasconstanti@caritasdtarragona.cat","Acog.c dillu 16h a 18h i SDA 16h a 18h."
 "SALOU","C/ de la Ciutat de Reus, 34","43840","SALOU","cisalou@caritasdtarragona.cat","Tots els dies de dilluns a divendres de 9:00h. a 13:00h. 17:00-19:00h"
 "VILALLONGA DEL CAMP","","43141","VILALLONGA DEL CAMP","caritasvilallonga@caritasdtarragona.cat","2º dimarts C/mes de 17h a 19h."
 "VILA-SECA","Pl. de l'Església, 17","43480","VILA-SECA","vilaseca@caritasdtarragona.cat","1º-3º Div.de c/mes de 17:30h"
-"URGELL- GARRIGUES","","","","",""
 "ARBECA","C/ de l'Abadia, 33","25140","ARBECA","caritasarbeca@caritasdtarragona.cat",""
