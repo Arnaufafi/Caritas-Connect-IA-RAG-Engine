@@ -318,10 +318,6 @@ if __name__ == "__main__":
     audio_texto_2 = "Me parece genial. Apúntame a la ruta de reparto del banco de alimentos, por favor."
     print(f"\n🗣️ FRONTEND (Voz a Texto): '{audio_texto_2}'")
     
-    print("⏳ BACKEND (Endpoint Síncrono): Extrayendo intención...")
-    time.sleep(1)
-    respuesta_decision = obtener_decision(audio_texto_2)
-    
     print("\n📦 RESPUESTA DE INTENCIÓN (JSON):")
     print(json.dumps(respuesta_decision, indent=2, ensure_ascii=False))
 
