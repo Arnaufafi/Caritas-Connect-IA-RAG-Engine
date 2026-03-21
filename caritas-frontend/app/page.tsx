@@ -6,7 +6,8 @@ import {
   Calendar, Package, Truck, Clock, Filter, XCircle, CheckCircle2,
   Facebook, Twitter, Instagram, Mail, Phone, MapPin, 
   ShieldCheck,
-  Globe
+  Globe,
+  Sparkles
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
@@ -448,18 +449,55 @@ export default function CaritasApp() {
         )}
       </nav>
 
+      {/* --- VISTA: LANDING (CABECERA CON IMAGEN DE FONDO) --- */}
       {view === 'landing' && (
-        <section className="h-[85vh] flex items-center px-8 md:px-20 bg-slate-900 text-white relative overflow-hidden flex-grow">
-            <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1593113563332-e14b035c9bd9?q=80&w=2000&auto=format&fit=crop')] bg-cover bg-center opacity-20"></div>
-            <div className="max-w-3xl z-10">
-                <h1 className="text-8xl font-black mb-6 leading-[0.85] tracking-tighter">Comunidad <br/><span className="text-red-500">Cáritas</span></h1>
-                <p className="text-xl text-slate-300 mb-10 max-w-lg">Gestión inteligente de ayuda social potenciada por IA.</p>
-                <div className="flex gap-4">
-                    <button onClick={() => { setAuthMode('signup'); setView('auth'); }} className="px-10 py-5 bg-red-600 rounded-full font-black text-xl hover:bg-red-500 transition-all shadow-[0_0_40px_rgba(220,38,38,0.4)]">Registrarme</button>
-                    <button onClick={() => { setAuthMode('login'); setView('auth'); }} className="px-10 py-5 bg-white/10 border-2 border-white/20 rounded-full font-black text-xl hover:bg-white hover:text-black backdrop-blur-sm transition-all">Entrar</button>
+        <div className="flex flex-col w-full flex-grow">
+            <section className="relative h-[85vh] flex items-center px-8 md:px-20 overflow-hidden">
+                {/* 1. Imagen de fondo completa */}
+                <div 
+                    className="absolute inset-0 bg-cover bg-center transition-transform duration-1000 scale-105"
+                    style={{ 
+                        backgroundImage: `url('https://images.pexels.com/photos/6994963/pexels-photo-6994963.jpeg')`,
+                        filter: 'brightness(0.4) contrast(1.1)' 
+                    }}
+                ></div>
+
+                {/* 2. Overlay de degradado para suavizar la transición hacia abajo */}
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#fafafa]"></div>
+
+                {/* 3. Contenido de texto */}
+                <div className="max-w-4xl z-10 animate-in fade-in slide-in-from-left-8 duration-700">
+                    <div className="flex items-center gap-3 mb-6 bg-white/10 backdrop-blur-md self-start px-4 py-2 rounded-full border border-white/20 w-fit">
+                        <Sparkles size={18} className="text-red-400" />
+                        <span className="text-white text-xs font-black uppercase tracking-[0.2em]">IA Social • Tarragona</span>
+                    </div>
+                    
+                    <h1 className="text-7xl md:text-9xl font-black mb-8 leading-[0.85] tracking-tighter text-white">
+                        Comunidad <br/><span className="text-red-600">Cáritas</span>
+                    </h1>
+                    
+                    <p className="text-xl md:text-3xl text-slate-200 mb-12 max-w-2xl font-medium leading-tight">
+                        Gestión inteligente de ayuda social potenciada por <span className="text-white font-bold border-b-4 border-red-600">Inteligencia Artificial.</span>
+                    </p>
+                    
+                    <div className="flex flex-wrap gap-6">
+                        <button 
+                            onClick={() => { setAuthMode('signup'); setView('auth'); }} 
+                            className="px-12 py-6 bg-red-600 rounded-full font-black text-xl text-white hover:bg-red-500 transition-all shadow-[0_15px_40px_-10px_rgba(220,38,38,0.5)] hover:-translate-y-1"
+                        >
+                            Registrarme
+                        </button>
+                        <button 
+                            onClick={() => { setAuthMode('login'); setView('auth'); }} 
+                            className="px-12 py-6 bg-white/10 border-2 border-white/30 backdrop-blur-md rounded-full font-black text-xl text-white hover:bg-white hover:text-black transition-all hover:-translate-y-1"
+                        >
+                            Entrar
+                        </button>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
+            <InclusivitySection />
+        </div>
       )}
 
       {view === 'auth' && (
