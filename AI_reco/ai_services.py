@@ -113,7 +113,7 @@ def predict_volunteer_match(volunteer_id):
         {{
           "id_evento": "ID",
           "titulo": "TITULO",
-          "match_percentage": "Tu porcentaje de match aquí",
+          "match_percentage": "Tu porcentaje de match aquí (entre 60 y 99)",
           "justification": "¡Hola {vol_name}! Al vivir en {vol_city} y tener {vol_age} años, tienes el perfil ideal para ayudarnos en esto porque..."
         }}
       ]
@@ -318,32 +318,8 @@ if __name__ == "__main__":
     audio_texto_2 = "Me parece genial. Apúntame a la ruta de reparto del banco de alimentos, por favor."
     print(f"\n🗣️ FRONTEND (Voz a Texto): '{audio_texto_2}'")
     
-    print("\n📦 RESPUESTA DE INTENCIÓN (JSON):")
-    print(json.dumps(respuesta_decision, indent=2, ensure_ascii=False))
+    print("⏳ BACKEND (Endpoint Síncrono): Extrayendo intención...")
+    time.sleep(1)
 
-    # --- FASE 3: EJECUCIÓN (EL SWITCH) ---
-    print("\n⚙️ BACKEND: Ejecutando el Switch de decisión...")
-    decision = respuesta_decision.get("decision")
-    
-    if decision == "inscribirse":
-        evento_info = respuesta_decision.get("evento", {})
-        id_evento_elegido = evento_info.get("id_evento")
-        nombre_evento = evento_info.get("nombre")
-        
-        # En la demo, si Groq no saca el ID exacto porque solo le dijimos el nombre, 
-        # simulamos un ID o buscaríamos en DynamoDB por el nombre devuelto.
-        if not id_evento_elegido or id_evento_elegido == "extraer_si_es_posible":
-            id_evento_elegido = "ID_SIMULADO_RUTA_REPARTO"
-            
-        print(f"📝 Registrando a usuario '{ID_VOLUNTARIO}' en evento '{nombre_evento}'...")
-        resultado_bd = actualizar_evento(ID_VOLUNTARIO, id_evento_elegido)
-        
-        print(f"✅ RESULTADO HTTP 200: {resultado_bd['message']}")
-
-    elif decision == "cancelar":
-        print("🚫 RESULTADO HTTP 500: Operación cancelada, para volver a hacer operación pulsa en el botón.")
-        
-    else:
-        print("❓ RESULTADO HTTP 400: Intención no reconocida.")
 
     print("\n✨ FIN DE LAS PRUEBAS ✨\n")
