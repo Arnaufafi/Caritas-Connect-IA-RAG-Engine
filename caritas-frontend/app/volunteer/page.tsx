@@ -13,7 +13,6 @@ const Popup = dynamic(() => import('react-leaflet').then((mod) => mod.Popup), { 
 
 const API_BASE = "http://localhost:8080";
 
-// --- FUNCIÓN HELPER PARA SÍNTESIS DE VOZ (TTS) ---
 const speakText = (text: string) => {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel(); 
@@ -25,7 +24,6 @@ const speakText = (text: string) => {
   }
 };
 
-// --- COMPONENTE POP-UP NORMAL DEL EVENTO ---
 const EventModal = ({ event, onClose, onConfirm }: { event: any, onClose: () => void, onConfirm: () => void }) => {
   if (!event) return null;
   return (
@@ -57,7 +55,6 @@ const EventModal = ({ event, onClose, onConfirm }: { event: any, onClose: () => 
   );
 };
 
-
 export default function VolunteerPanel() {
   const [user, setUser] = useState<any>(null);
   const [volData, setVolData] = useState<any>(null); 
@@ -67,8 +64,6 @@ export default function VolunteerPanel() {
   const [localEvents, setLocalEvents] = useState<any[]>([]);
   const [sedes, setSedes] = useState<any[]>([]);
   const [mapEvents, setMapEvents] = useState<any[]>([]);
-  
-  // Nuevo estado para guardar la chincheta naranja de forma segura
   const [orangeIcon, setOrangeIcon] = useState<any>(null);
   
   const [isLoading, setIsLoading] = useState(true);
@@ -78,6 +73,13 @@ export default function VolunteerPanel() {
   const [isRecording, setIsRecording] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<any>(null);
   const [voiceModalOpen, setVoiceModalOpen] = useState(false); 
+
+  // --- ESTADOS PARA CREAR EVENTO ---
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [newEvent, setNewEvent] = useState({
+      titulo: '', ciudad: '', fecha: '', horario: '', plazas_disponibles: 10, descripcion_detallada: ''
+  });
   
   const recognitionRef = useRef<any>(null);
 
@@ -90,7 +92,6 @@ export default function VolunteerPanel() {
         shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
       });
       
-      // Creamos la chincheta naranja aquí para evitar errores de servidor
       setOrangeIcon(new L.Icon({
         iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png',
         shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
@@ -245,7 +246,6 @@ export default function VolunteerPanel() {
 
   const handleConfirmEvent = async () => {
       try {
-          // 1. Llamamos al Backend para registrar y generar el link
           const res = await fetch(`${API_BASE}/api/events/subscribe`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -260,27 +260,55 @@ export default function VolunteerPanel() {
 
           if (res.ok) {
               const data = await res.json();
-              
-              // 2. Feedback Visual
               alert(`¡Inscrito correctamente en: ${selectedEvent.titulo || selectedEvent.nombre}!\n\nRevisa tu bandeja de entrada.`);
               
-              // 3. Feedback de Audio para mayores de 65
-              if (volData?.edad >= 65 || true) { // Quita el "|| true" si quieres que solo suene a los mayores
-                  speakText(`Reserva confirmada con éxito para la actividad de ${selectedEvent.titulo || selectedEvent.nombre}. Se abrirá tu calendario para que puedas guardarlo.`);
+              if (volData?.edad >= 65) { 
+                  speakText(`Reserva confirmada con éxito. Te hemos enviado un correo.`);
               }
 
-              // 4. MAGIA: Abrimos Google Calendar en una pestaña nueva con todo rellenado
               if (data.gcal_link) {
                   window.open(data.gcal_link, '_blank');
               }
           } else {
-              alert("Hubo un problema al procesar tu inscripción. Inténtalo de nuevo.");
+              alert("Hubo un problema al procesar tu inscripción.");
           }
       } catch (error) {
-          console.error("Error confirmando evento:", error);
-          alert("Error de conexión con el servidor de Cáritas.");
+          console.error("Error confirmando:", error);
+          alert("Error de conexión.");
       } finally {
-          setSelectedEvent(null); // Cerramos el modal
+          setSelectedEvent(null);
+      }
+  };
+
+  // --- NUEVA FUNCIÓN PARA ENVIAR EL FORMULARIO DE CREAR EVENTO ---
+  const handleCreateEvent = async () => {
+      if (!newEvent.titulo || !newEvent.ciudad) {
+          alert("Por favor, rellena al menos el título y la ciudad.");
+          return;
+      }
+      setIsCreating(true);
+      try {
+          const res = await fetch(`${API_BASE}/api/events/create`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(newEvent)
+          });
+          
+          if (res.ok) {
+              alert("¡Evento creado y enviado a la IA con éxito!");
+              setIsCreateModalOpen(false);
+              setNewEvent({titulo: '', ciudad: '', fecha: '', horario: '', plazas_disponibles: 10, descripcion_detallada: ''});
+              if (newEvent.ciudad.toLowerCase() === volData?.ciudad?.toLowerCase()) {
+                  fetchLocalEvents(volData.ciudad);
+              }
+          } else {
+              alert("Error al guardar el evento.");
+          }
+      } catch (error) {
+          console.error(error);
+          alert("Fallo de conexión al crear evento.");
+      } finally {
+          setIsCreating(false);
       }
   };
 
@@ -295,6 +323,79 @@ export default function VolunteerPanel() {
       
       <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} onConfirm={handleConfirmEvent} />
 
+      {/* --- MODAL PARA CREAR EVENTO --- */}
+      {isCreateModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[150] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl relative animate-in fade-in zoom-in duration-200">
+            <button onClick={() => setIsCreateModalOpen(false)} className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 bg-slate-100 p-2 rounded-full transition">
+              <X size={20} />
+            </button>
+            <div className="flex items-center gap-3 mb-6">
+                <div className="bg-blue-100 text-blue-600 p-3 rounded-2xl">
+                    <Plus size={28}/>
+                </div>
+                <h3 className="text-2xl font-black text-slate-800">Publicar Evento</h3>
+            </div>
+            
+            <div className="space-y-4">
+                <input 
+                    placeholder="Título de la actividad" 
+                    value={newEvent.titulo} 
+                    onChange={e => setNewEvent({...newEvent, titulo: e.target.value})} 
+                    className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all font-medium" 
+                />
+                
+                <div className="grid grid-cols-2 gap-4">
+                    <input 
+                        placeholder="Ciudad (ej. Reus)" 
+                        value={newEvent.ciudad} 
+                        onChange={e => setNewEvent({...newEvent, ciudad: e.target.value})} 
+                        className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all" 
+                    />
+                    <input 
+                        type="number" 
+                        placeholder="Plazas" 
+                        value={newEvent.plazas_disponibles} 
+                        onChange={e => setNewEvent({...newEvent, plazas_disponibles: parseInt(e.target.value)})} 
+                        className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all" 
+                    />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <input 
+                        type="date" 
+                        value={newEvent.fecha} 
+                        onChange={e => setNewEvent({...newEvent, fecha: e.target.value})} 
+                        className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all text-slate-600" 
+                    />
+                    <input 
+                        placeholder="Hora (ej. 17:00)" 
+                        value={newEvent.horario} 
+                        onChange={e => setNewEvent({...newEvent, horario: e.target.value})} 
+                        className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all" 
+                    />
+                </div>
+
+                <textarea 
+                    placeholder="Descripción de la actividad y qué perfil de voluntario se necesita..." 
+                    value={newEvent.descripcion_detallada} 
+                    onChange={e => setNewEvent({...newEvent, descripcion_detallada: e.target.value})} 
+                    className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:border-blue-400 focus:ring-4 focus:ring-blue-50 outline-none transition-all h-32 resize-none" 
+                />
+            </div>
+
+            <button 
+                onClick={handleCreateEvent} 
+                disabled={isCreating} 
+                className="w-full mt-6 bg-slate-900 text-white py-4 rounded-2xl font-bold text-lg hover:bg-blue-600 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+                {isCreating ? <Loader2 className="animate-spin" size={24}/> : <Check size={24}/>}
+                Publicar y Enviar a la IA
+            </button>
+          </div>
+        </div>
+      )}
+
       {voiceModalOpen && (
         <div className="fixed inset-0 bg-red-600 z-[200] flex flex-col items-center justify-center p-6 overflow-y-auto animate-in fade-in duration-300">
             <div className="max-w-4xl w-full flex flex-col items-center mt-10">
@@ -302,28 +403,17 @@ export default function VolunteerPanel() {
                 <h2 className="text-white text-4xl md:text-6xl font-black mb-12 text-center leading-tight">
                     Estas son tus opciones:
                 </h2>
-                
                 <div className="space-y-6 w-full">
                     {searchRecs.map((rec, index) => (
-                        <button 
-                            key={index} 
-                            onClick={() => selectFromVoiceModal(rec)}
-                            className="w-full bg-white p-8 md:p-10 rounded-[2rem] flex flex-col gap-4 shadow-2xl hover:scale-[1.02] transition-transform text-left group"
-                        >
-                            <span className="text-3xl md:text-5xl font-black text-slate-900 group-hover:text-red-600 transition-colors">
-                                {rec.nombre || rec.titulo}
-                            </span>
+                        <button key={index} onClick={() => selectFromVoiceModal(rec)} className="w-full bg-white p-8 md:p-10 rounded-[2rem] flex flex-col gap-4 shadow-2xl hover:scale-[1.02] transition-transform text-left group">
+                            <span className="text-3xl md:text-5xl font-black text-slate-900 group-hover:text-red-600 transition-colors">{rec.nombre || rec.titulo}</span>
                             <span className="text-xl md:text-2xl font-medium text-slate-500 flex items-center gap-2">
                                 <CalendarDays size={28}/> {rec.horario || "Horario a convenir"}
                             </span>
                         </button>
                     ))}
                 </div>
-                
-                <button 
-                    onClick={() => { setVoiceModalOpen(false); window.speechSynthesis.cancel(); }} 
-                    className="mt-12 text-white/70 hover:text-white text-2xl md:text-3xl font-bold py-6 px-12 rounded-full border-2 border-white/30 hover:border-white transition-all"
-                >
+                <button onClick={() => { setVoiceModalOpen(false); window.speechSynthesis.cancel(); }} className="mt-12 text-white/70 hover:text-white text-2xl md:text-3xl font-bold py-6 px-12 rounded-full border-2 border-white/30 hover:border-white transition-all">
                     Volver atrás
                 </button>
             </div>
@@ -337,7 +427,6 @@ export default function VolunteerPanel() {
           </div>
           <span className="text-2xl font-bold text-slate-900 tracking-tight">Cáritas</span>
         </div>
-        
         <div className="flex items-center gap-6">
           {user && <span className="text-sm font-medium text-slate-500 bg-slate-100 px-4 py-1.5 rounded-full border border-slate-200">👤 {user.email}</span>}
         </div>
@@ -347,7 +436,8 @@ export default function VolunteerPanel() {
         
         <div className="flex justify-between items-end mb-8">
             <h1 className="text-4xl font-black text-slate-900 tracking-tight">Panel de Voluntario</h1>
-            <button className="bg-red-600 text-white px-6 py-3 rounded-full font-bold hover:bg-red-700 transition flex items-center gap-2 shadow-lg shadow-red-200">
+            {/* AQUÍ SE ABRE EL MODAL AL HACER CLIC */}
+            <button onClick={() => setIsCreateModalOpen(true)} className="bg-red-600 text-white px-6 py-3 rounded-full font-bold hover:bg-red-700 transition flex items-center gap-2 shadow-lg shadow-red-200">
                 <Plus size={20} /> Crear Evento
             </button>
         </div>
@@ -363,33 +453,20 @@ export default function VolunteerPanel() {
             className="flex-1 bg-transparent border-none outline-none px-2 text-slate-700 placeholder:text-slate-400 text-lg"
             disabled={isRecording}
           />
-          
-          <button 
-            onClick={handleSearchClick}
-            disabled={isSearching || isRecording || !searchText.trim()}
-            className="bg-slate-100 text-slate-700 px-6 py-4 rounded-full font-bold hover:bg-slate-200 transition disabled:opacity-50"
-          >
+          <button onClick={handleSearchClick} disabled={isSearching || isRecording || !searchText.trim()} className="bg-slate-100 text-slate-700 px-6 py-4 rounded-full font-bold hover:bg-slate-200 transition disabled:opacity-50">
             {isSearching ? <Loader2 className="animate-spin" size={20} /> : 'Buscar'}
           </button>
-
-          <button 
-            onClick={toggleRecording}
-            disabled={isSearching}
-            className={`${isRecording ? 'bg-red-600 animate-pulse' : 'bg-slate-900 hover:bg-black'} text-white px-6 py-4 rounded-full font-bold transition flex items-center gap-2 shadow-md disabled:opacity-50`}
-          >
+          <button onClick={toggleRecording} disabled={isSearching} className={`${isRecording ? 'bg-red-600 animate-pulse' : 'bg-slate-900 hover:bg-black'} text-white px-6 py-4 rounded-full font-bold transition flex items-center gap-2 shadow-md disabled:opacity-50`}>
             {isRecording ? <MicOff size={20}/> : <Mic size={20} />} 
             <span className="hidden sm:inline">{isRecording ? 'Detener' : 'Voz'}</span>
           </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
-          
           <div className="border border-slate-200 rounded-3xl p-8 bg-white shadow-sm flex flex-col min-h-[300px]">
             <h2 className="text-xl font-bold mb-6 text-slate-800 flex items-center gap-2">
-                <Heart className="text-red-500" size={24} fill="currentColor"/> 
-                Recomendaciones Diarias
+                <Heart className="text-red-500" size={24} fill="currentColor"/> Recomendaciones Diarias
             </h2>
-            
             {isLoading ? (
               <div className="flex flex-col items-center justify-center flex-1 text-slate-400 gap-3">
                 <Loader2 className="animate-spin text-red-500" size={32}/>
@@ -408,9 +485,7 @@ export default function VolunteerPanel() {
                       {evento.match_percentage}% Match
                     </div>
                   </div>
-                  <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">
-                    {evento.justification}
-                  </p>
+                  <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">{evento.justification}</p>
                 </div>
               ))
             )}
@@ -418,10 +493,8 @@ export default function VolunteerPanel() {
 
           <div className="border border-slate-200 rounded-3xl p-8 bg-white shadow-sm flex flex-col min-h-[300px]">
             <h2 className="text-xl font-bold mb-6 text-slate-800 flex items-center gap-2">
-                <Search className="text-blue-500" size={24}/> 
-                Respuesta del Asistente
+                <Search className="text-blue-500" size={24}/> Respuesta del Asistente
             </h2>
-            
             {searchRecs.length === 0 && !isSearching ? (
                <div className="flex flex-col items-center justify-center flex-1 text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                  <p className="text-sm italic text-center px-8">Escribe un prompt o graba un audio para encontrar actividades específicas.</p>
@@ -440,16 +513,13 @@ export default function VolunteerPanel() {
                       {rec.horario} <MapPin size={12} className="text-red-500" fill="#ef4444" />
                     </div>
                   </div>
-                  <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">
-                    {rec.justification || "Evento recomendado según tu búsqueda."}
-                  </p>
+                  <p className="text-slate-500 text-sm leading-relaxed line-clamp-2">{rec.justification || "Evento recomendado."}</p>
                 </div>
               ))
             )}
           </div>
         </div>
 
-        {/* MAPA Y EVENTOS LOCALES */}
         <div className="bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">
             <h2 className="text-2xl font-black mb-2 text-slate-800">Cerca de ti {volData?.ciudad ? `en ${volData.ciudad}` : ""}</h2>
             
@@ -472,7 +542,6 @@ export default function VolunteerPanel() {
                 <MapContainer center={[41.1189, 1.2445]} zoom={9} style={{ height: '100%', width: '100%' }}>
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                     
-                    {/* CHINCHETAS AZULES: SEDES DE CÁRITAS */}
                     {sedes.map((sede, idx) => {
                         if (sede.LATITUD && sede.LONGITUD) {
                             return (
@@ -487,15 +556,10 @@ export default function VolunteerPanel() {
                         return null;
                     })}
 
-                    {/* NUEVO: CHINCHETAS NARANJAS PARA EVENTOS */}
                     {orangeIcon && mapEvents.map((evento, idx) => {
                         if (evento.lat && evento.lng) {
                             return (
-                                <Marker 
-                                    key={`evento-${idx}`} 
-                                    position={[evento.lat, evento.lng]} 
-                                    icon={orangeIcon}
-                                >
+                                <Marker key={`evento-${idx}`} position={[evento.lat, evento.lng]} icon={orangeIcon}>
                                     <Popup>
                                         <div className="min-w-[180px] p-1 font-sans">
                                             <strong className="text-orange-600 block mb-2 border-b border-orange-100 pb-1 text-[13px] uppercase tracking-wide">
@@ -508,10 +572,7 @@ export default function VolunteerPanel() {
                                                 {evento.fecha || "Próximamente"}
                                             </span>
                                             <button 
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setSelectedEvent(evento);
-                                                }}
+                                                onClick={(e) => { e.stopPropagation(); setSelectedEvent(evento); }}
                                                 className="text-blue-600 hover:text-blue-800 font-bold text-[13px] hover:underline flex items-center transition-colors"
                                             >
                                                 Ver detalles e inscribirme &rarr;
@@ -523,11 +584,9 @@ export default function VolunteerPanel() {
                         }
                         return null;
                     })}
-
                 </MapContainer>
             </div>
         </div>
-
       </main>
     </div>
   );

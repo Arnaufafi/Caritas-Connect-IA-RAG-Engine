@@ -12,7 +12,7 @@ const ROLE_NAMES: any = {
   beneficiary: 'Beneficiario'
 };
 
-export default function CáritasApp() {
+export default function CaritasApp() {
   const [view, setView] = useState<'landing' | 'auth' | 'dashboard' | 'profile_form'>('landing');
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [selectedRole, setSelectedRole] = useState<'volunteer' | 'donor' | 'beneficiary' | ''>('');
@@ -91,13 +91,9 @@ export default function CáritasApp() {
   const handleCardClick = (roleId: 'volunteer' | 'donor' | 'beneficiary') => {
     const roleName = ROLE_NAMES[roleId];
     
-    // Si ya tiene el rol guardado, le enviamos a su panel correspondiente
+    // Si ya tiene el rol guardado, le enviamos a su panel correspondiente dinámicamente
     if (user?.rol?.includes(roleName)) {
-        if (roleId === 'volunteer') {
-            window.location.href = '/volunteer'; // <-- ¡Magia! Nos lleva a la nueva página
-        } else {
-            alert(`Accediendo al panel exclusivo de ${roleName}... (Aún en construcción)`);
-        }
+        window.location.href = `/${roleId}`; // Magia dinámica: te lleva a /volunteer, /donor o /beneficiary
     } else {
         // Si no tiene el rol, le abrimos el formulario para que lo complete
         setSelectedRole(roleId);

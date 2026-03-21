@@ -74,6 +74,14 @@ class VolunteerProfile(BaseModel):
     edad: int
     descripcion_habilidades: str
 
+class EventCreate(BaseModel):
+    titulo: str
+    ciudad: str
+    fecha: str
+    horario: str
+    plazas_disponibles: int
+    descripcion_detallada: str
+
 # --- 4. SALVAVIDAS Y HELPERS ---
 def init_db():
     tablas = {'Usuarios': 'id_usuario', 'Voluntarios': 'id_voluntario', 'Donantes': 'id_donante', 'Beneficiarios': 'id_beneficiario'}
@@ -165,6 +173,38 @@ async def create_volunteer(profile: VolunteerProfile):
         await sync_to_opensearch("voluntarios_index", item['id_voluntario'], f"Voluntario {profile.nombre} en {profile.ciudad}. Habilidades: {profile.descripcion_habilidades}")
         return {"status": "OK", "id": item['id_voluntario']}
     except Exception as e: raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/profiles/donor")
+async def create_donor(profile: DonorProfile):
+    try:
+        item = clean_dict(profile.dict())
+        item['id_donante'] = profile.id_usuario
+        del item['id_usuario']
+        dynamodb.Table('Donantes').put_item(Item=item)
+        append_user_role(profile.id_usuario, "Donante")
+        await sync_to_opensearch("donantes_index", item['id_donante'], f"Donante {profile.nombre} en {profile.ciudad}. Tipo: {profile.tipo_donante}")
+        return {"status": "OK", "id": item['id_donante']}
+    except Exception as e: raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/profiles/beneficiary")
+async def create_beneficiary(profile: BeneficiaryProfile):
+    try:
+        item = clean_dict(profile.dict())
+        item['id_beneficiario'] = profile.id_usuario
+        del item['id_usuario']
+        
+        # 1. Guardamos en DynamoDB
+        dynamodb.Table('Beneficiarios').put_item(Item=item)
+        append_user_role(profile.id_usuario, "Beneficiario")
+        
+        # 2. MAGIA CORREGIDA: Creamos el vector de IA solo con los datos que sí existen
+        texto_busqueda = f"Ficha Social Beneficiario. Situación: {profile.resumen_situacion}. Vivienda: {profile.condiciones_vivienda}"
+        await sync_to_opensearch("beneficiarios_index", item['id_beneficiario'], texto_busqueda)
+        
+        return {"status": "OK", "id": item['id_beneficiario']}
+    except Exception as e: 
+        print(f"❌ Error al guardar beneficiario: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/profiles/volunteer/{volunteer_id}")
 def get_volunteer_profile(volunteer_id: str):
@@ -343,3 +383,28 @@ def subscribe_to_event(req: SubscribeRequest):
     except Exception as e:
         print(f"❌ Error en inscripción: {e}")
         raise HTTPException(status_code=500, detail="Error al procesar la inscripción")
+    
+# --- CREAR EVENTO ---
+@app.post("/api/events/create")
+async def create_event(event_data: EventCreate):
+    """Crea un evento en la BD y lo inyecta en el cerebro de la IA (OpenSearch)"""
+    try:
+        import uuid
+        event_id = f"evt-{str(uuid.uuid4())[:8]}"
+        
+        # Preparamos el diccionario para DynamoDB
+        nuevo_evento = event_data.dict()
+        nuevo_evento['id_evento'] = event_id
+        nuevo_evento['plazas_disponibles'] = str(nuevo_evento['plazas_disponibles']) # DynamoDB prefiere strings para los números a veces
+        
+        # 1. Guardamos en la base de datos real
+        dynamodb.Table('Eventos').put_item(Item=nuevo_evento)
+        
+        # 2. MAGIA: Lo convertimos en Vector y lo enviamos a OpenSearch
+        texto_busqueda = f"{event_data.titulo} en {event_data.ciudad}. {event_data.descripcion_detallada}"
+        await sync_to_opensearch("eventos_index", event_id, texto_busqueda)
+        
+        return {"status": "success", "evento": nuevo_evento}
+    except Exception as e:
+        print(f"❌ Error al crear evento: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
