@@ -19,7 +19,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sentence_transformers import SentenceTransformer
 
 # 👇 AQUÍ IMPORTAMOS TU MAGIA DE IA 👇
-from AI_reco.ai_services import predict_volunteer_match, obtener_recomendaciones
+from AI_reco.ai_services import predict_donor_campaign_match, predict_volunteer_match, obtener_recomendaciones
 
 app = FastAPI(title="Cáritas AI - Back Cloud Core")
 
@@ -219,6 +219,23 @@ def get_volunteer_profile(volunteer_id: str):
         print(f"❌ Error obteniendo perfil de voluntario: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/profiles/donor/{donor_id}")
+def get_donor_profile(donor_id: str):
+    try:
+        table = dynamodb.Table('Donantes')
+        res = table.get_item(Key={'id_donante': donor_id})
+        if 'Item' in res:
+            return res['Item']
+        raise HTTPException(status_code=404, detail="Perfil no encontrado")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/recommendations/donor/{donor_id}")
+def get_donor_recommendations(donor_id: str):
+    try:
+        return predict_donor_campaign_match(donor_id)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Error en el motor de IA")
 # (Aquí puedes mantener los de donante y beneficiario igual de simplificados si quieres)
 
 # ---------------------------------------------------------
