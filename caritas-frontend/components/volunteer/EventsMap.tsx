@@ -83,15 +83,12 @@ export function EventsMap({ ciudad, localEvents, sedes, mapEvents, onSelectEvent
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
 
           {sedes.map((sede, idx) =>
-            sede.LATITUD && sede.LONGITUD ? (
-              <Marker
-                key={`sede-${idx}`}
-                position={[parseFloat(sede.LATITUD), parseFloat(sede.LONGITUD)]}
-              >
+            sede.latitud != null && sede.longitud != null ? (
+              <Marker key={`sede-${idx}`} position={[sede.latitud, sede.longitud]}>
                 <Popup>
-                  <strong>{sede["CÀRITAS"]}</strong>
+                  <strong>{sede.nombre}</strong>
                   <br />
-                  <span>{sede["ADREÇA"]}</span>
+                  <span>{sede.direccion}</span>
                 </Popup>
               </Marker>
             ) : null,

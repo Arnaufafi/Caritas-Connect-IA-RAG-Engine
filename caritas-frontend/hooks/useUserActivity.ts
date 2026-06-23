@@ -38,7 +38,7 @@ export function useUserActivity(userId: string | undefined) {
       if (!userId) return;
       if (!confirm("¿Seguro que quieres cancelar esta actividad?")) return;
       try {
-        await cancelActivity(userId, itemId, tipo);
+        await cancelActivity(itemId, tipo);
         alert("Actividad cancelada.");
         await refresh();
       } catch {

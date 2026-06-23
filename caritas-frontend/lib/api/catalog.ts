@@ -1,7 +1,12 @@
-import { fetchJson } from "./client";
+import { supabase } from "@/lib/supabase";
 import type { InventoryItem, Sede } from "@/lib/types";
 
-export const getInventory = () =>
-  fetchJson<{ items: InventoryItem[] }>("/api/inventory");
+export async function getInventory() {
+  const { data } = await supabase.from("inventario_objetos").select("*");
+  return { items: (data ?? []) as InventoryItem[] };
+}
 
-export const getSedes = () => fetchJson<{ sedes: Sede[] }>("/api/sedes");
+export async function getSedes() {
+  const { data } = await supabase.from("sedes_caritas").select("*");
+  return { sedes: (data ?? []) as Sede[] };
+}

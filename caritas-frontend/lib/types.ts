@@ -127,13 +127,17 @@ export interface InventoryItem {
   [key: string]: unknown;
 }
 
-/** Sede de Cáritas (CSV original con cabeceras en catalán y acentos). */
+/** Sede de Cáritas (columnas snake_case del esquema Supabase). */
 export interface Sede {
   id_sede?: string;
-  LATITUD?: string;
-  LONGITUD?: string;
-  "ADREÇA"?: string;
-  "CÀRITAS"?: string;
+  nombre?: string;
+  direccion?: string;
+  codigo_postal?: string;
+  poblacio?: string;
+  email?: string;
+  horario?: string;
+  latitud?: number;
+  longitud?: number;
   [key: string]: unknown;
 }
 

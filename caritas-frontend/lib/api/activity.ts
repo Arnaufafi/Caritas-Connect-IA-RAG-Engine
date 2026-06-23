@@ -1,15 +1,20 @@
-import { fetchJson } from "./client";
+import { supabase } from "@/lib/supabase";
 import type { UserActivity, CancelType } from "@/lib/types";
 
-export const getUserActivity = (id: string) =>
-  fetchJson<UserActivity>(`/api/user/activity/${id}`);
+export async function getUserActivity(id: string): Promise<UserActivity> {
+  const { data, error } = await supabase.rpc("get_user_activity", { p_user_id: id });
+  if (error) throw error;
+  return (data ?? { voluntariado: [], donaciones: [], solicitudes: [] }) as UserActivity;
+}
 
-export const cancelActivity = (
-  user_id: string,
-  item_id: string,
-  tipo: CancelType,
-) =>
-  fetchJson<{ status: string; message: string }>("/api/user/activity/cancel", {
-    method: "POST",
-    body: { user_id, item_id, tipo },
-  });
+export async function cancelActivity(item_id: string, tipo: CancelType) {
+  if (tipo === "voluntariado") {
+    const { error } = await supabase
+      .from("inscripciones_voluntariado").delete().eq("id_inscripcion", item_id);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase.from("eventos").delete().eq("id_evento", item_id);
+    if (error) throw error;
+  }
+  return { status: "success", message: "Cancelado" };
+}

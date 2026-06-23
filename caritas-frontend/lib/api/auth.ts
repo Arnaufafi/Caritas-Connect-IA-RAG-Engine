@@ -1,4 +1,4 @@
-import { fetchJson } from "./client";
+import { supabase } from "@/lib/supabase";
 import type { User } from "@/lib/types";
 
 export interface LoginResponse {
@@ -12,17 +12,25 @@ export interface SignupResponse {
   user: User;
 }
 
-/** Nota: el backend actual no valida la contraseña en login (auth simulada). */
-export function login(email: string) {
-  return fetchJson<LoginResponse>("/auth/login", {
-    method: "POST",
-    body: { email },
-  });
+/** Login simple por email (sin contraseña), vía RPC SECURITY DEFINER. */
+export async function login(email: string): Promise<LoginResponse> {
+  const { data, error } = await supabase.rpc("login_by_email", { p_email: email });
+  if (error) throw error;
+  if (!data) throw new Error("Usuario no encontrado");
+  return { token: "demo", user: data as User };
 }
 
-export function signup(email: string, password: string, rol: string[] = ["Pendiente"]) {
-  return fetchJson<SignupResponse>("/auth/signup", {
-    method: "POST",
-    body: { email, password, rol },
+export async function signup(
+  email: string,
+  password: string,
+  rol: string[] = ["Pendiente"],
+): Promise<SignupResponse> {
+  const { data, error } = await supabase.rpc("signup_user", {
+    p_email: email,
+    p_password: password,
+    p_rol: rol,
   });
+  if (error) throw error;
+  const user = data as User;
+  return { message: "OK", id_usuario: user.id_usuario, user };
 }

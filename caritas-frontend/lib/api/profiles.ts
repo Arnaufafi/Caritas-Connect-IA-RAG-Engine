@@ -1,4 +1,4 @@
-import { fetchJson } from "./client";
+import { supabase } from "@/lib/supabase";
 import type {
   VolunteerProfile,
   DonorProfile,
@@ -34,31 +34,69 @@ interface SaveProfileResponse {
   id: string;
 }
 
-export const createVolunteerProfile = (profile: VolunteerProfileInput) =>
-  fetchJson<SaveProfileResponse>("/profiles/volunteer", {
-    method: "POST",
-    body: profile,
+// NOTA (demo): los perfiles creados desde la web no llevan `embedding` (no se
+// puede calcular MiniLM en el navegador y HF está bloqueado), así que sus
+// recomendaciones saldrán vacías. Los usuarios del seed sí tienen vector.
+
+export async function createVolunteerProfile(
+  p: VolunteerProfileInput,
+): Promise<SaveProfileResponse> {
+  const { error } = await supabase.from("voluntarios").upsert({
+    id_voluntario: p.id_usuario,
+    nombre: p.nombre,
+    ciudad: p.ciudad,
+    edad: p.edad,
+    descripcion_habilidades: p.descripcion_habilidades,
   });
+  if (error) throw error;
+  await supabase.rpc("set_user_role", { p_id: p.id_usuario, p_role: "Voluntario" });
+  return { status: "OK", id: p.id_usuario };
+}
 
-export const createDonorProfile = (profile: DonorProfileInput) =>
-  fetchJson<SaveProfileResponse>("/profiles/donor", {
-    method: "POST",
-    body: profile,
+export async function createDonorProfile(
+  p: DonorProfileInput,
+): Promise<SaveProfileResponse> {
+  const { error } = await supabase.from("donantes").upsert({
+    id_donante: p.id_usuario,
+    nombre: p.nombre,
+    tipo_donante: p.tipo_donante,
+    ciudad: p.ciudad,
+    descripcion: p.descripcion,
+    preferencias_donacion: p.preferencias_donacion,
   });
+  if (error) throw error;
+  await supabase.rpc("set_user_role", { p_id: p.id_usuario, p_role: "Donante" });
+  return { status: "OK", id: p.id_usuario };
+}
 
-export const createBeneficiaryProfile = (profile: BeneficiaryProfileInput) =>
-  fetchJson<SaveProfileResponse>("/profiles/beneficiary", {
-    method: "POST",
-    body: profile,
+export async function createBeneficiaryProfile(
+  p: BeneficiaryProfileInput,
+): Promise<SaveProfileResponse> {
+  const { error } = await supabase.from("beneficiarios").upsert({
+    id_beneficiario: p.id_usuario,
+    estado_ficha: p.estado_ficha,
+    resumen_situacion: p.resumen_situacion,
+    condiciones_vivienda: p.condiciones_vivienda,
   });
+  if (error) throw error;
+  await supabase.rpc("set_user_role", { p_id: p.id_usuario, p_role: "Beneficiario" });
+  return { status: "OK", id: p.id_usuario };
+}
 
-export const getVolunteerProfile = (id: string) =>
-  fetchJson<VolunteerProfile>(`/profiles/volunteer/${id}`);
+export async function getVolunteerProfile(id: string): Promise<VolunteerProfile> {
+  const { data } = await supabase
+    .from("voluntarios").select("*").eq("id_voluntario", id).maybeSingle();
+  return (data ?? {}) as VolunteerProfile;
+}
 
-export const getDonorProfile = (id: string) =>
-  fetchJson<DonorProfile>(`/profiles/donor/${id}`);
+export async function getDonorProfile(id: string): Promise<DonorProfile> {
+  const { data } = await supabase
+    .from("donantes").select("*").eq("id_donante", id).maybeSingle();
+  return (data ?? {}) as DonorProfile;
+}
 
-// NOTA: el backend actual no expone GET /profiles/beneficiary/{id} (404).
-// Se mantiene por paridad con el frontend; el llamador tolera el fallo.
-export const getBeneficiaryProfile = (id: string) =>
-  fetchJson<BeneficiaryProfile>(`/profiles/beneficiary/${id}`);
+// `beneficiarios` no es legible por anon (datos confidenciales). El autofill de
+// ciudad/CP se omite a propósito; sus recomendaciones se leen vía la función rag.
+export async function getBeneficiaryProfile(_id: string): Promise<BeneficiaryProfile> {
+  return {} as BeneficiaryProfile;
+}

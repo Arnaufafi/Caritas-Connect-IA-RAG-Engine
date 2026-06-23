@@ -1,4 +1,5 @@
-import { fetchJson } from "./client";
+import { supabase } from "@/lib/supabase";
+import { CITY_COORDS } from "@/lib/city-coords";
 import type { EventItem } from "@/lib/types";
 
 export interface EventCreateInput {
@@ -20,29 +21,73 @@ export interface SubscribeInput {
   ciudad: string;
 }
 
-export const getAllEvents = () =>
-  fetchJson<{ eventos: EventItem[] }>("/api/events");
+function buildGcalLink(titulo: string, ciudad: string): string {
+  const text = encodeURIComponent(`❤ Voluntariado Cáritas: ${titulo}`);
+  const details = encodeURIComponent(
+    `Gracias por apuntarte como voluntario.\n\nActividad: ${titulo}\nLugar: ${ciudad}`,
+  );
+  const location = encodeURIComponent(ciudad);
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&details=${details}&location=${location}`;
+}
 
-export const getMapEvents = () =>
-  fetchJson<{ eventos_mapa: EventItem[] }>("/api/events/map");
+export async function getAllEvents() {
+  const { data } = await supabase.from("eventos").select("*");
+  return { eventos: (data ?? []) as EventItem[] };
+}
 
-export const getCityEvents = (ciudad: string) =>
-  fetchJson<{ eventos: EventItem[] }>(`/api/events/city/${encodeURIComponent(ciudad)}`);
+export async function getMapEvents() {
+  const { data } = await supabase.from("eventos").select("*");
+  const eventos_mapa = (data ?? [])
+    .filter((e) => typeof e.ciudad === "string" && CITY_COORDS[e.ciudad.trim()])
+    .map((e) => {
+      const c = CITY_COORDS[(e.ciudad as string).trim()];
+      return {
+        ...e,
+        lat: c.lat + (Math.random() - 0.5) * 0.01,
+        lng: c.lng + (Math.random() - 0.5) * 0.01,
+      };
+    });
+  return { eventos_mapa: eventos_mapa as EventItem[] };
+}
 
-export const createEvent = (event: EventCreateInput) =>
-  fetchJson<{ status: string; evento: EventItem }>("/api/events/create", {
-    method: "POST",
-    body: event,
+export async function getCityEvents(ciudad: string) {
+  const { data } = await supabase.from("eventos").select("*").ilike("ciudad", ciudad);
+  let eventos = (data ?? []) as EventItem[];
+  if (eventos.length === 0) {
+    // Salvavidas: si no hay eventos en su ciudad, devolvemos hasta 5 cualquiera.
+    const { data: all } = await supabase.from("eventos").select("*").limit(5);
+    eventos = (all ?? []) as EventItem[];
+  } else {
+    eventos = eventos.slice(0, 5);
+  }
+  return { eventos };
+}
+
+export async function createEvent(event: EventCreateInput) {
+  const id_evento = `evt-${crypto.randomUUID().slice(0, 8)}`;
+  const { data, error } = await supabase
+    .from("eventos")
+    .insert({ ...event, id_evento })
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return { status: "success", evento: (data ?? { ...event, id_evento }) as EventItem };
+}
+
+export async function subscribeToEvent(input: SubscribeInput) {
+  const { error } = await supabase.from("inscripciones_voluntariado").insert({
+    id_inscripcion: crypto.randomUUID(),
+    id_voluntario: input.id_usuario,
+    id_evento: input.id_evento,
+    estado: "Confirmada",
   });
+  if (error) throw error;
+  // Email de confirmación: stub en el demo. El link de calendario sí se genera.
+  return { status: "success", gcal_link: buildGcalLink(input.titulo_evento, input.ciudad) };
+}
 
-export const subscribeToEvent = (input: SubscribeInput) =>
-  fetchJson<{ status: string; gcal_link?: string }>("/api/events/subscribe", {
-    method: "POST",
-    body: input,
-  });
-
-export const completeEvent = (id_evento: string) =>
-  fetchJson<{ status: string }>("/api/events/complete", {
-    method: "POST",
-    body: { id_evento },
-  });
+export async function completeEvent(id_evento: string) {
+  const { data, error } = await supabase.rpc("complete_event", { p_id: id_evento });
+  if (error) throw error;
+  return (data ?? { status: "success" }) as { status: string };
+}
