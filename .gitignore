@@ -41,6 +41,13 @@ dist/
 .env.production.local
 
 # =========================
+# Supabase (CLI)
+# =========================
+supabase/.temp/
+supabase/.branches/
+supabase/.env
+
+# =========================
 # Archivos del Sistema Operativo
 # =========================
 .DS_Store
