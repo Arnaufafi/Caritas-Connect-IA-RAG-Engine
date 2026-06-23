@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { triggerEmbedding } from "./embed";
 import type {
   VolunteerProfile,
   DonorProfile,
@@ -50,6 +51,7 @@ export async function createVolunteerProfile(
   });
   if (error) throw error;
   await supabase.rpc("set_user_role", { p_id: p.id_usuario, p_role: "Voluntario" });
+  triggerEmbedding("voluntarios", p.id_usuario);
   return { status: "OK", id: p.id_usuario };
 }
 
@@ -66,6 +68,7 @@ export async function createDonorProfile(
   });
   if (error) throw error;
   await supabase.rpc("set_user_role", { p_id: p.id_usuario, p_role: "Donante" });
+  triggerEmbedding("donantes", p.id_usuario);
   return { status: "OK", id: p.id_usuario };
 }
 
@@ -80,6 +83,7 @@ export async function createBeneficiaryProfile(
   });
   if (error) throw error;
   await supabase.rpc("set_user_role", { p_id: p.id_usuario, p_role: "Beneficiario" });
+  triggerEmbedding("beneficiarios", p.id_usuario);
   return { status: "OK", id: p.id_usuario };
 }
 

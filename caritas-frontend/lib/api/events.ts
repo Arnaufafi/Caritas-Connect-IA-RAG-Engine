@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { triggerEmbedding } from "./embed";
 import { CITY_COORDS } from "@/lib/city-coords";
 import type { EventItem } from "@/lib/types";
 
@@ -71,6 +72,7 @@ export async function createEvent(event: EventCreateInput) {
     .select()
     .maybeSingle();
   if (error) throw error;
+  triggerEmbedding("eventos", id_evento);
   return { status: "success", evento: (data ?? { ...event, id_evento }) as EventItem };
 }
 
