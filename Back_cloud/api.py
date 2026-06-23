@@ -14,6 +14,13 @@ import urllib.parse
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Credenciales SMTP desde variables de entorno (antes estaban hardcodeadas).
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASS = os.environ.get("SMTP_PASS", "")
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -434,7 +441,7 @@ def subscribe_to_event(req: SubscribeRequest):
         
         msg = MIMEMultipart("alternative")
         msg['Subject'] = f"Confirmación de tu misión: {req.titulo_evento} ❤️"
-        msg['From'] = "botlyaitgn@gmail.com"
+        msg['From'] = SMTP_USER
         msg['To'] = req.email
 
         # --- PLANTILLA HTML PREMIUM ---
@@ -484,7 +491,7 @@ def subscribe_to_event(req: SubscribeRequest):
         msg.attach(MIMEText(html_content, 'html'))
 
         with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
-            server.login("botlyaitgn@gmail.com", "koaz hkib lyxm terx")
+            server.login(SMTP_USER, SMTP_PASS)
             server.send_message(msg)
 
         return {"status": "success", "gcal_link": gcal_link}
@@ -663,7 +670,7 @@ def complete_event(payload: dict = Body(...)):
                     
                     msg = MIMEMultipart("alternative")
                     msg['Subject'] = f"¡Misión Cumplida! Gracias por tu ayuda 💚"
-                    msg['From'] = "botlyaitgn@gmail.com"
+                    msg['From'] = SMTP_USER
                     msg['To'] = email_creador
                     
                     html_content = f"""
@@ -697,7 +704,7 @@ def complete_event(payload: dict = Body(...)):
                     
                     try:
                         with smtplib.SMTP_SSL('smtp.gmail.com', 465) as server:
-                            server.login("botlyaitgn@gmail.com", "koaz hkib lyxm terx")
+                            server.login(SMTP_USER, SMTP_PASS)
                             server.send_message(msg)
                     except Exception as e_mail:
                         print(f"⚠️ Error al enviar el email: {e_mail}")

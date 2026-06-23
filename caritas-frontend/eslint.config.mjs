@@ -5,6 +5,14 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // Esta app es client-side y arranca su estado desde localStorage / fetch
+      // dentro de efectos (necesario para evitar hydration mismatch). La regla
+      // del React Compiler lo marca como error; aquí basta con un aviso.
+      "react-hooks/set-state-in-effect": "warn",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

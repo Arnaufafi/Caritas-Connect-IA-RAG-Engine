@@ -1,8 +1,12 @@
 import json
+import os
 import boto3
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # --- 1. CONFIGURACIÓN DYNAMODB (Basado en tu script) ---
 try:
@@ -16,11 +20,11 @@ try:
 except Exception as e:
     print(f"❌ Error al inicializar DynamoDB: {e}")
 
-# --- 2. CREDENCIALES DE CORREO (Extraídas de tu script) ---
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 465
-SMTP_USER = "botlyaitgn@gmail.com"
-SMTP_PASS = "koaz hkib lyxm terx"
+# --- 2. CREDENCIALES DE CORREO (desde variables de entorno) ---
+SMTP_SERVER = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASS = os.environ.get("SMTP_PASS", "")
 
 # --- 3. FUNCIONES DE BASE DE DATOS ---
 def get_all_events():

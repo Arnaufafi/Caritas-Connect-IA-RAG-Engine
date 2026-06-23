@@ -5,6 +5,8 @@ venv/
 .venv/
 env/
 ENV/
+__pycache__/
+*.pyc
 
 # =========================
 # IDEs y Editores
