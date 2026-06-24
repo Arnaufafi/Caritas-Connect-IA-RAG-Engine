@@ -68,34 +68,65 @@ function volunteerSearchPrompt(
   age: string | number,
   skills: string,
 ): string {
-  return `Eres el sistema RAG avanzado de Cáritas. Analiza la petición del usuario frente a los eventos.
+  return `Eres el asistente de voluntariado de Cáritas. Te paso TODOS los eventos disponibles y la petición de un voluntario. Tu trabajo es ELEGIR solo los que encajan de verdad con lo que pide.
 
-CONTEXTO DEL USUARIO:
+CONTEXTO DEL VOLUNTARIO:
 - Nombre: ${name}
-- Edad: ${age} años (CRÍTICO: No asignes tareas de conducción o maquinaria pesada si es menor de 18).
-- Ubicación: ${city} (Prioriza SIEMPRE eventos en su misma ciudad).
-- Habilidades base: ${skills}.
+- Edad: ${age} años (no asignes conducción ni maquinaria pesada si es menor de 18).
+- Ciudad: ${city}
+- Habilidades: ${skills}
 
-REGLAS DE ANÁLISIS:
-1. Si el 'TEXTO DEL USUARIO' es ambiguo o muy corto (menos de 4 palabras) como "quiero ayudar" o "hola", NO RECOMIENDES NADA. Pon "requiere_clarificacion" a true y formula una "pregunta_clarificacion" amable preguntando qué tipo de ayuda prefiere o si tiene vehículo.
-2. Si la petición es clara, selecciona un máximo de 3 eventos que mejor encajen con su petición y su ciudad.
-3. Justifica por qué encaja basándote en su texto Y en sus habilidades base.
+REGLAS:
+1. Si la petición es ambigua o muy corta (menos de 4 palabras) como "hola" o "quiero ayudar", pon "requiere_clarificacion": true y formula una "pregunta_clarificacion" amable; deja "recomendaciones" vacío.
+2. FILTRA DE VERDAD por la petición:
+   - Si menciona una CIUDAD, devuelve SOLO eventos de esa ciudad.
+   - Si menciona un TIPO de actividad (repartir comida, niños, mayores, idiomas...), devuelve solo los que encajen.
+   - Si ningún evento encaja bien, devuelve menos de 3 (incluso ninguno). NUNCA rellenes con eventos que no tienen que ver con lo que pidió.
+3. Máximo 3 eventos, del que mejor encaja al que menos.
+4. Cada "justification" debe ser DISTINTA y ESPECÍFICA de ESE evento: nombra el evento y explica por qué encaja con lo que el voluntario ha pedido y con sus habilidades. PROHIBIDO repetir la misma frase en los tres.
 
-Devuelve EXACTAMENTE este formato JSON:
+Usa los datos reales de los eventos que elijas. Devuelve EXACTAMENTE este JSON:
 {
   "requiere_clarificacion": false,
-  "pregunta_clarificacion": "¿Qué tipo de actividad buscas hoy? ¿Tienes vehículo propio?",
+  "pregunta_clarificacion": "",
   "recomendaciones": [
     {
-      "id_actividad": "ID",
-      "nombre": "TITULO",
-      "descripcion_detallada": "Desc",
+      "id_actividad": "ID real del evento",
+      "nombre": "Título real del evento",
+      "descripcion_detallada": "Descripción del evento",
       "fecha": "Fecha",
       "horario": "Horario",
-      "justification": "Hola ${name}, al estar en ${city} y tener [habilidad], esta actividad te viene perfecta."
+      "justification": "Por qué ESTE evento concreto encaja con tu petición y tus habilidades"
     }
   ]
 }`;
+}
+
+/**
+ * Mezcla los datos REALES del candidato (plazas, fecha, horario, ciudad…) con lo
+ * que devuelve el LLM (match/justificación). El LLM solo devuelve id+título, así
+ * que sin esto el frontend pierde plazas/fecha y muestra "0/10".
+ */
+function enrich(
+  list: unknown,
+  candidates: Record<string, unknown>[] | null,
+  candIdKey: string,
+  itemIdKeys: string[],
+): unknown {
+  if (!Array.isArray(list) || !candidates) return list;
+  const byId = new Map(candidates.map((c) => [String(c[candIdKey] ?? ""), lite(c)]));
+  return list.map((raw) => {
+    const item = raw as Record<string, unknown>;
+    let id = "";
+    for (const k of itemIdKeys) {
+      if (item[k] != null && item[k] !== "") {
+        id = String(item[k]);
+        break;
+      }
+    }
+    const cand = byId.get(id);
+    return cand ? { ...cand, ...item } : item;
+  });
 }
 
 // ------------------------------ HANDLERS -----------------------------
@@ -114,7 +145,9 @@ async function volunteerMatch(supabase: SupabaseClient, id?: string) {
     vol.nombre ?? "Amigo/a", vol.ciudad ?? "tu zona", vol.edad ?? "tu edad",
   );
   const user = `VOLUNTARIO: ${JSON.stringify(lite(vol))}\nEVENTOS: ${JSON.stringify(liteAll(events))}`;
-  return await callGroqJson(system, user);
+  const result = await callGroqJson(system, user);
+  result.eventos = enrich(result.eventos, events, "id_evento", ["id_evento"]);
+  return result;
 }
 
 async function donorMatch(supabase: SupabaseClient, id?: string) {
@@ -128,7 +161,9 @@ async function donorMatch(supabase: SupabaseClient, id?: string) {
   if (!camps || camps.length === 0) return { error: "Sin campañas afines" };
 
   const user = `DONANTE: ${JSON.stringify(lite(donor))}\nCAMPAÑAS: ${JSON.stringify(liteAll(camps))}`;
-  return await callGroqJson(donorMatchPrompt(), user);
+  const result = await callGroqJson(donorMatchPrompt(), user);
+  result.campanas = enrich(result.campanas, camps, "id_campana", ["id_campana"]);
+  return result;
 }
 
 async function beneficiaryObjects(supabase: SupabaseClient, id?: string) {
@@ -142,7 +177,10 @@ async function beneficiaryObjects(supabase: SupabaseClient, id?: string) {
   if (!objs || objs.length === 0) return { error: "Sin objetos afines en almacén" };
 
   const user = `FICHA SOCIAL: ${JSON.stringify(lite(ben))}\nALMACÉN: ${JSON.stringify(liteAll(objs))}`;
-  return await callGroqJson(beneficiaryObjectsPrompt(), user);
+  const result = await callGroqJson(beneficiaryObjectsPrompt(), user);
+  const ra = result.recursos_asignados as Record<string, unknown> | undefined;
+  if (ra) ra.objetos = enrich(ra.objetos, objs, "id_objeto", ["id_objeto"]);
+  return result;
 }
 
 async function beneficiaryEvents(supabase: SupabaseClient, id?: string) {
@@ -156,7 +194,10 @@ async function beneficiaryEvents(supabase: SupabaseClient, id?: string) {
   if (!events || events.length === 0) return { error: "Sin eventos afines" };
 
   const user = `FICHA SOCIAL: ${JSON.stringify(lite(ben))}\nEVENTOS/SERVICIOS: ${JSON.stringify(liteAll(events))}`;
-  return await callGroqJson(beneficiaryEventsPrompt(), user);
+  const result = await callGroqJson(beneficiaryEventsPrompt(), user);
+  const ra = result.recursos_asignados as Record<string, unknown> | undefined;
+  if (ra) ra.eventos = enrich(ra.eventos, events, "id_evento", ["id_evento"]);
+  return result;
 }
 
 async function volunteerSearch(supabase: SupabaseClient, id?: string, texto?: string) {
@@ -169,33 +210,21 @@ async function volunteerSearch(supabase: SupabaseClient, id?: string, texto?: st
   const habilidades = vol?.descripcion_habilidades ?? "Ninguna especificada";
   const nombre = vol?.nombre ?? "Amigo";
 
-  // 1) Intentar con embedding del texto enriquecido con la ciudad.
-  let events: Record<string, unknown>[] | null = null;
-  try {
-    const emb = await embedText(`${texto}. Evento en ${ciudad}`);
-    const { data } = await supabase.rpc("match_eventos", {
-      query_embedding: emb,
-      match_count: 10,
-    });
-    events = data;
-  } catch {
-    // 2) Fallback: usar el vector almacenado del voluntario.
-    const { data } = await supabase.rpc("match_eventos_for_volunteer", {
-      p_id: id,
-      match_count: 10,
-    });
-    events = data;
-  }
-
-  // 3) Último recurso: primeros eventos del catálogo.
-  if (!events || events.length === 0) {
-    const { data } = await supabase.from("eventos").select("*").limit(10);
-    events = data ?? [];
-  }
+  // Catálogo pequeño: pasamos TODOS los eventos (con plazas) y dejamos que el
+  // LLM filtre por la petición. Más preciso que un match vectorial de una
+  // consulta corta y no depende de Hugging Face.
+  const { data: events } = await supabase
+    .from("eventos").select("*").gt("plazas_disponibles", 0).limit(40);
 
   const system = volunteerSearchPrompt(nombre, ciudad, edad, habilidades);
   const user = `TEXTO DEL USUARIO: '${texto}'\n\nEVENTOS DISPONIBLES: ${JSON.stringify(liteAll(events))}`;
-  return await callGroqJson(system, user);
+  // Modelo más capaz: filtra mejor y justifica cada evento de forma distinta.
+  const result = await callGroqJson(system, user, "llama-3.3-70b-versatile");
+  result.recomendaciones = enrich(result.recomendaciones, events, "id_evento", [
+    "id_actividad",
+    "id_evento",
+  ]);
+  return result;
 }
 
 // ---- EMBEDDINGS (al crear perfiles/eventos desde la web) -------------

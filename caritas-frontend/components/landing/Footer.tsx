@@ -1,5 +1,6 @@
 import { Heart, Phone, Mail, MapPin } from "lucide-react";
 import { FacebookIcon, TwitterIcon, InstagramIcon } from "@/components/ui/SocialIcons";
+import { APP_NAME } from "@/lib/brand";
 
 /** Footer global de la aplicación. */
 export function Footer() {
@@ -11,7 +12,7 @@ export function Footer() {
             <div className="bg-red-600 p-1.5 rounded-lg text-white">
               <Heart size={20} fill="currentColor" />
             </div>
-            <span className="text-2xl font-black text-white tracking-tighter">Cáritas</span>
+            <span className="text-2xl font-black text-white tracking-tighter">{APP_NAME}</span>
           </div>
           <p className="text-sm leading-relaxed">
             Plataforma de gestión inteligente apoyada en IA para conectar voluntarios, donantes y
@@ -26,7 +27,7 @@ export function Footer() {
               <Phone size={16} /> +34 900 111 222
             </li>
             <li className="flex items-center gap-3 hover:text-white cursor-pointer transition-colors">
-              <Mail size={16} /> apoyo@caritas-local.org
+              <Mail size={16} /> hola@vincle.app
             </li>
             <li className="flex items-center gap-3 hover:text-white cursor-pointer transition-colors">
               <MapPin size={16} /> Calle de la Esperanza, 12
@@ -68,7 +69,7 @@ export function Footer() {
       </div>
 
       <div className="max-w-7xl mx-auto border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center text-xs">
-        <p>© {new Date().getFullYear()} Comunidad Cáritas. Hackathon Edition.</p>
+        <p>© {new Date().getFullYear()} Comunidad {APP_NAME}. Hackathon Edition.</p>
         <p className="mt-4 md:mt-0 flex items-center gap-1">
           Diseñado con <Heart size={12} className="text-red-500" fill="currentColor" /> para hacer el bien.
         </p>

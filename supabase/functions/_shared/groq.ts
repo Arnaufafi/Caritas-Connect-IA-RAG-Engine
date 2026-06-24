@@ -1,10 +1,11 @@
 // Llamada a Groq (API compatible con OpenAI) forzando salida JSON.
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "llama-3.1-8b-instant";
+const DEFAULT_MODEL = "llama-3.1-8b-instant";
 
 export async function callGroqJson(
   systemPrompt: string,
   userPrompt: string,
+  model: string = DEFAULT_MODEL,
 ): Promise<Record<string, unknown>> {
   const apiKey = Deno.env.get("GROQ_API_KEY");
   if (!apiKey) throw new Error("GROQ_API_KEY no configurada");
@@ -16,7 +17,7 @@ export async function callGroqJson(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: MODEL,
+      model,
       temperature: 0.1,
       response_format: { type: "json_object" },
       messages: [

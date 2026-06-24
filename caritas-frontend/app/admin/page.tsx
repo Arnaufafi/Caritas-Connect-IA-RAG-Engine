@@ -6,6 +6,7 @@ import { Heart, LogOut, ArrowLeft } from "lucide-react";
 
 import { useAuth } from "@/hooks/useAuth";
 import { MOCK_ADMIN_USERS } from "@/lib/admin-mock";
+import { APP_NAME } from "@/lib/brand";
 import { Spinner } from "@/components/ui/Spinner";
 import { PasswordGate } from "@/components/admin/PasswordGate";
 import { StatCards } from "@/components/admin/StatCards";
@@ -69,7 +70,7 @@ export default function AdminPanel() {
           className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition"
         >
           <Heart className="text-red-600" size={32} fill="currentColor" />
-          <span className="text-2xl font-black text-red-700 tracking-tighter">Cáritas Admin</span>
+          <span className="text-2xl font-black text-red-700 tracking-tighter">{APP_NAME} Admin</span>
         </button>
         <div className="flex items-center gap-4">
           <span className="text-sm text-slate-500 font-bold">{user.email}</span>

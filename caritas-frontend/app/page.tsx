@@ -58,6 +58,16 @@ export default function CaritasApp() {
     }
   };
 
+  const handleDemoLogin = async (email: string) => {
+    try {
+      const data = await login(email);
+      setUser(data.user);
+      setView("dashboard");
+    } catch {
+      alert("No se pudo entrar con el usuario demo.");
+    }
+  };
+
   const handleLogout = () => {
     logout();
     setView("landing");
@@ -158,6 +168,7 @@ export default function CaritasApp() {
               setAuthMode("login");
               setView("auth");
             }}
+            onDemoLogin={handleDemoLogin}
           />
           <InclusivitySection />
         </div>

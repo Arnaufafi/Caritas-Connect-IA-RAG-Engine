@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { triggerEmbedding } from "./embed";
 import { CITY_COORDS } from "@/lib/city-coords";
+import { APP_NAME } from "@/lib/brand";
 import type { EventItem } from "@/lib/types";
 
 export interface EventCreateInput {
@@ -23,7 +24,7 @@ export interface SubscribeInput {
 }
 
 function buildGcalLink(titulo: string, ciudad: string): string {
-  const text = encodeURIComponent(`❤ Voluntariado Cáritas: ${titulo}`);
+  const text = encodeURIComponent(`❤ Voluntariado ${APP_NAME}: ${titulo}`);
   const details = encodeURIComponent(
     `Gracias por apuntarte como voluntario.\n\nActividad: ${titulo}\nLugar: ${ciudad}`,
   );

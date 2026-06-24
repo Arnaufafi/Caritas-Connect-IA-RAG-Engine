@@ -14,14 +14,31 @@ async function invokeRag<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export const getVolunteerRecommendations = (id: string) =>
-  invokeRag<{ eventos?: VolunteerRecommendation[] }>({
+/** Orden descendente por match_percentage (el LLM no garantiza el orden). */
+function byMatchDesc(
+  a: { match_percentage?: number | string },
+  b: { match_percentage?: number | string },
+) {
+  return Number(b.match_percentage ?? 0) - Number(a.match_percentage ?? 0);
+}
+
+export async function getVolunteerRecommendations(id: string) {
+  const data = await invokeRag<{ eventos?: VolunteerRecommendation[] }>({
     action: "volunteer_match",
     volunteer_id: id,
   });
+  data.eventos?.sort(byMatchDesc);
+  return data;
+}
 
-export const getDonorRecommendations = (id: string) =>
-  invokeRag<{ campanas?: Campaign[] }>({ action: "donor_match", donor_id: id });
+export async function getDonorRecommendations(id: string) {
+  const data = await invokeRag<{ campanas?: Campaign[] }>({
+    action: "donor_match",
+    donor_id: id,
+  });
+  data.campanas?.sort(byMatchDesc);
+  return data;
+}
 
 export const getBeneficiaryObjects = (id: string) =>
   invokeRag<{ recursos_asignados?: { objetos?: AssignedObject[] } }>({

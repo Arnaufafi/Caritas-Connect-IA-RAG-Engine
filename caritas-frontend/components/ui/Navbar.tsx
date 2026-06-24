@@ -2,6 +2,7 @@
 
 import { Heart } from "lucide-react";
 import type { ReactNode } from "react";
+import { APP_NAME } from "@/lib/brand";
 
 interface NavbarProps {
   onLogoClick?: () => void;
@@ -10,8 +11,8 @@ interface NavbarProps {
   right?: ReactNode;
 }
 
-/** Barra superior común: logo Cáritas + slot derecho configurable. */
-export function Navbar({ onLogoClick, brand = "Cáritas", right }: NavbarProps) {
+/** Barra superior común: logo de la app + slot derecho configurable. */
+export function Navbar({ onLogoClick, brand = APP_NAME, right }: NavbarProps) {
   return (
     <nav className="flex items-center justify-between px-8 py-4 bg-white border-b border-gray-100 sticky top-0 z-50 shadow-sm">
       <div

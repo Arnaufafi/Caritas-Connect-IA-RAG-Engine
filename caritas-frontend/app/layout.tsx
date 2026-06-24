@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { APP_NAME } from "@/lib/brand";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Comunidad Cáritas",
+  title: `${APP_NAME} · Comunidad solidaria`,
   description: "Plataforma de gestión inteligente de ayuda social potenciada por IA.",
 };
 
